@@ -70,7 +70,6 @@ class SpanRichEditText @JvmOverloads constructor(
     private var isScrolling = false
     private var lastTouchTime = 0L
     private var lastCursorPosition = -1
-    private var consecutiveImageCursorCount = 0
 
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
         when (event.action) {
@@ -158,30 +157,6 @@ class SpanRichEditText @JvmOverloads constructor(
                 }
             }
 
-            // 3) Check if cursor is stuck after an image
-            if (selStart > 0) {
-                val spans = editable.getSpans(selStart - 1, selStart, PathImageSpan::class.java)
-                if (spans.isNotEmpty()) {
-                    consecutiveImageCursorCount++
-                    // If we've been stuck after an image for multiple selection events,
-                    // and the selection hasn't actually moved, help the user escape
-                    if (consecutiveImageCursorCount > 1 && selStart == lastCursorPosition) {
-                        val spanStart = editable.getSpanStart(spans[0])
-                        if (spanStart >= 0) {
-                            adjustingSelection = true
-                            setSelection(spanStart)
-                            adjustingSelection = false
-                            consecutiveImageCursorCount = 0
-                            lastCursorPosition = spanStart
-                            return
-                        }
-                    }
-                } else {
-                    consecutiveImageCursorCount = 0
-                }
-            } else {
-                consecutiveImageCursorCount = 0
-            }
 
             lastCursorPosition = selStart
         }
