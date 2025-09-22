@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">MingsNote</string>
+    <string name="accessibility_service_description">MingsNote captures text directly from input fields when you take a screenshot. Enable this service to automatically save important text from any app.</string>
+</resources>
