@@ -52,7 +52,10 @@ fun MingsNoteTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+        typography = Typography
+    ) {
+        ProvideDimensions {
+            content()
+        }
+    }
 }

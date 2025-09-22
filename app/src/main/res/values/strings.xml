@@ -1,4 +1,29 @@
 <resources>
-    <string name="app_name">MingsNote</string>
-    <string name="accessibility_service_description">MingsNote captures text directly from input fields when you take a screenshot. Enable this service to automatically save important text from any app.</string>
+    <string name="app_name">Ming\'s Note</string>
+    <string name="accessibility_service_description">Ming\'s Note captures text directly from input fields when you take a screenshot. Enable this service to automatically save important text from any app.</string>
+    <string name="select_to_speak_service_description">Select to Speak - helps you hear text on your screen by selecting and reading it aloud. This is a system accessibility service that provides enhanced text access capabilities.</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="capture_triggers_section">Capture Triggers</string>
+    <string name="screenshot_trigger_title">Screenshot Trigger</string>
+    <string name="screenshot_trigger_desc">Capture input field text when you take screenshots</string>
+    <string name="clipboard_trigger_title">Clipboard Trigger</string>
+    <string name="clipboard_trigger_desc">Save text when you copy content to clipboard</string>
+    <string name="confirmation_section">Confirmation</string>
+    <string name="ask_before_saving_title">Ask Before Saving</string>
+    <string name="ask_before_saving_desc">Show notification with Yes/No options before saving notes</string>
+
+    <!-- Notifications -->
+    <string name="screenshot_content_saved">📸 Screenshot content saved to note</string>
+    <string name="clipboard_content_saved">📋 Clipboard content saved to note</string>
+    <string name="content_saved">✅ Content saved to note</string>
+    <string name="save_screenshot_to_note">Save Screenshot to Note?</string>
+    <string name="save_clipboard_to_note">Save Clipboard to Note?</string>
+    <string name="notification_yes">Yes</string>
+    <string name="notification_no">No</string>
+
+    <!-- Error messages -->
+    <string name="failed_to_save_note">Failed to save note: %1$s</string>
+    <string name="mingsnote_error">Ming\'s Note Error</string>
 </resources>

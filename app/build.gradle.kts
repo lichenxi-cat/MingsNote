@@ -5,6 +5,7 @@ plugins {
     kotlin("kapt")
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
+    kotlin("plugin.serialization") version "1.9.22"
 }
 
 android {
@@ -13,7 +14,7 @@ android {
 
     defaultConfig {
         applicationId = "com.catli.mingsnote"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
@@ -82,8 +83,17 @@ dependencies {
     // Date/Time相关
     implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.5.0")
 
+    // Serialization JSON支持
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2")
+
     // Icons扩展
     implementation("androidx.compose.material:material-icons-extended:1.5.4")
+
+    // 图片加载库 Coil
+    implementation("io.coil-kt:coil-compose:2.5.0")
+
+    // Window Size Class for responsive design
+    implementation("androidx.compose.material3:material3-window-size-class:1.1.2")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

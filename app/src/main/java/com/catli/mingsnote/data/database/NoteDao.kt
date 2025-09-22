@@ -30,4 +30,7 @@ interface NoteDao {
 
     @Query("SELECT * FROM notes WHERE hasReminder = 1 AND reminderTime > :currentTime ORDER BY reminderTime ASC")
     fun getUpcomingReminders(currentTime: Instant): Flow<List<Note>>
+
+    @Query("SELECT MAX(sourceTimestamp) FROM notes WHERE source = 'clipboard'")
+    suspend fun getLatestClipboardTimestamp(): Instant?
 }

@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">小明笔记</string>
+    <string name="accessibility_service_description">小明笔记可以在您截图时直接从输入框中获取文本。启用此服务可自动保存来自任何应用的重要文本。</string>
+    <string name="select_to_speak_service_description">朗读选择 - 通过选择和朗读来帮助您听到屏幕上的文本。这是一个提供增强文本访问功能的系统无障碍服务。</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">设置</string>
+    <string name="capture_triggers_section">捕获触发器</string>
+    <string name="screenshot_trigger_title">截图触发</string>
+    <string name="screenshot_trigger_desc">截图时捕获输入框中的文本</string>
+    <string name="clipboard_trigger_title">剪贴板触发</string>
+    <string name="clipboard_trigger_desc">复制内容到剪贴板时保存文本</string>
+    <string name="confirmation_section">确认选项</string>
+    <string name="ask_before_saving_title">保存前询问</string>
+    <string name="ask_before_saving_desc">保存笔记前显示确认通知</string>
+
+    <!-- Notifications -->
+    <string name="screenshot_content_saved">📸 截图内容已保存到笔记</string>
+    <string name="clipboard_content_saved">📋 剪贴板内容已保存到笔记</string>
+    <string name="content_saved">✅ 内容已保存到笔记</string>
+    <string name="save_screenshot_to_note">保存截图内容到笔记？</string>
+    <string name="save_clipboard_to_note">保存剪贴板内容到笔记？</string>
+    <string name="notification_yes">是</string>
+    <string name="notification_no">否</string>
+
+    <!-- Error messages -->
+    <string name="failed_to_save_note">保存笔记失败：%1$s</string>
+    <string name="mingsnote_error">小明笔记错误</string>
+</resources>

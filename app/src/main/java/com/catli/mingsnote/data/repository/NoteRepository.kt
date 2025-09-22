@@ -27,4 +27,6 @@ class NoteRepository @Inject constructor(
 
     fun getUpcomingReminders(currentTime: Instant): Flow<List<Note>> =
         noteDao.getUpcomingReminders(currentTime)
+
+    suspend fun getLatestClipboardTimestamp(): Instant? = noteDao.getLatestClipboardTimestamp()
 }

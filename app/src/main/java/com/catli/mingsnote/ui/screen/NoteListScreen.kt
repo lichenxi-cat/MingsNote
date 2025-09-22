@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.catli.mingsnote.data.model.Note
+import com.catli.mingsnote.ui.theme.AppDimensions
 import com.catli.mingsnote.ui.viewmodel.NoteListViewModel
 import kotlinx.datetime.toJavaInstant
 import java.time.ZoneId
@@ -42,7 +43,7 @@ fun NoteListScreen(
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        text = "MingsNote",
+                        text = "Ming's Note",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -66,13 +67,13 @@ fun NoteListScreen(
                 onClick = { onNavigateToDetail(-1) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier.padding(AppDimensions.current.screenPadding)
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "Add Note"
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(AppDimensions.current.spaceSmall))
                 Text("New Note")
             }
         }
@@ -89,7 +90,10 @@ fun NoteListScreen(
                 onQueryChange = viewModel::updateSearchQuery,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(
+                        horizontal = AppDimensions.current.screenPadding,
+                        vertical = AppDimensions.current.spaceSmall
+                    )
             )
 
             // 笔记列表
@@ -102,8 +106,11 @@ fun NoteListScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(
+                            horizontal = AppDimensions.current.screenPadding,
+                            vertical = AppDimensions.current.spaceMedium
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(AppDimensions.current.cardSpacing)
                     ) {
                         items(
                             items = notes,
@@ -179,95 +186,129 @@ private fun NoteCard(
             .fillMaxWidth()
             .animateContentSize(),
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f)
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = AppDimensions.current.cardElevation,
+            pressedElevation = AppDimensions.current.cardElevation * 2
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(
+                    horizontal = AppDimensions.current.cardPadding + AppDimensions.current.spaceSmall,
+                    vertical = AppDimensions.current.cardPadding
+                )
         ) {
+            // 主要内容区域
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = AppDimensions.current.spaceSmall),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = note.content,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                // 内容文本
+                Text(
+                    text = extractTextContent(note.content),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(
+                            end = AppDimensions.current.spaceMedium,
+                            top = AppDimensions.current.spaceExtraSmall,
+                            bottom = AppDimensions.current.spaceExtraSmall
+                        )
+                )
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // 时间标签
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                        ) {
-                            Text(
-                                text = formatDateTime(note.createdAt),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        // 提醒标记
-                        if (note.hasReminder) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Notifications,
-                                    contentDescription = "Has Reminder",
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier
-                                        .padding(4.dp)
-                                        .size(16.dp)
-                                )
-                            }
-                        }
-
-                        // 截图标记
-                        if (note.extractedText != null) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PhotoCamera,
-                                    contentDescription = "From Screenshot",
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier
-                                        .padding(4.dp)
-                                        .size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
+                // 删除按钮
                 IconButton(
                     onClick = { showDeleteDialog = true },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier
+                        .size(AppDimensions.current.iconSizeLarge)
+                        .padding(AppDimensions.current.spaceExtraSmall)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = "Delete",
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                        modifier = Modifier.size(AppDimensions.current.iconSizeMedium)
                     )
+                }
+            }
+
+
+            // 底部信息区域
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = AppDimensions.current.spaceExtraSmall),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 时间标签
+                Surface(
+                    shape = RoundedCornerShape(AppDimensions.current.spaceMedium),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    modifier = Modifier
+                        .padding(vertical = AppDimensions.current.spaceExtraSmall)
+                ) {
+                    Text(
+                        text = formatDateTime(note.createdAt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(
+                            horizontal = AppDimensions.current.spaceMedium,
+                            vertical = AppDimensions.current.spaceSmall
+                        )
+                    )
+                }
+
+                // 右侧图标组
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = AppDimensions.current.spaceExtraSmall)
+                ) {
+                    // 提醒标记
+                    if (note.hasReminder) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = "Has Reminder",
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier
+                                    .padding(AppDimensions.current.spaceSmall)
+                                    .size(AppDimensions.current.iconSizeSmall)
+                            )
+                        }
+                    }
+
+                    // 截图标记
+                    if (note.extractedText != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoCamera,
+                                contentDescription = "From Screenshot",
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier
+                                    .padding(AppDimensions.current.spaceSmall)
+                                    .size(AppDimensions.current.iconSizeSmall)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -305,12 +346,12 @@ private fun EmptyState() {
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceMedium)
         ) {
             Icon(
                 imageVector = Icons.Default.StickyNote2,
                 contentDescription = null,
-                modifier = Modifier.size(80.dp),
+                modifier = Modifier.size(AppDimensions.current.iconSizeLarge * 2.5f),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
             )
             Text(
