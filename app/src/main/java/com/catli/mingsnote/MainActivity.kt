@@ -30,6 +30,7 @@ import androidx.navigation.NavType
 import com.catli.mingsnote.service.ContentCaptureHandler
 import com.catli.mingsnote.service.TriggerInfo
 import com.catli.mingsnote.data.repository.NoteRepository
+import com.catli.mingsnote.data.repository.SettingsRepository
 import com.catli.mingsnote.data.model.Note
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var contentCaptureHandler: ContentCaptureHandler
 
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -67,7 +71,9 @@ class MainActivity : ComponentActivity() {
             MingsNoteTheme {
                 MainApp(
                     onCheckClipboard = { checkClipboardContent() },
-                    onSaveClipboard = { clipData, timestamp -> saveClipboardAsNote(clipData, timestamp) }
+                    onSaveClipboard = { clipData, timestamp -> saveClipboardAsNote(clipData, timestamp) },
+                    getLastProcessed = { settingsRepository.getLastClipboardTimestamp() to (settingsRepository.getLastClipboardSignature() ?: "") },
+                    markProcessed = { ts, sig -> settingsRepository.markClipboardProcessed(ts, sig) }
                 )
             }
         }
@@ -139,13 +145,20 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainApp(
     onCheckClipboard: () -> Pair<ClipData, Long>?,
-    onSaveClipboard: (ClipData, Long) -> Unit
+    onSaveClipboard: (ClipData, Long) -> Unit,
+    getLastProcessed: () -> Pair<Long, String>,
+    markProcessed: (Long?, String?) -> Unit
 ) {
     val navController = rememberNavController()
     var showClipboardDialog by remember { mutableStateOf(false) }
     var clipboardData by remember { mutableStateOf<ClipData?>(null) }
     var clipboardTimestamp by remember { mutableStateOf<Long?>(null) }
     var lastCheckedClipboard by remember { mutableStateOf<String?>(null) }
+    // 初始化为持久化的上次处理记录
+    LaunchedEffect(Unit) {
+        val (ts, sig) = getLastProcessed()
+        if (sig.isNotEmpty()) lastCheckedClipboard = sig
+    }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
 
     // 请求必要的运行时权限
@@ -183,12 +196,13 @@ fun MainApp(
                         val currentContent = if (clipData.itemCount > 0) {
                             clipData.getItemAt(0)?.text?.toString()
                         } else null
+                        val signature = currentContent ?: "uri:" + (clipData.getItemAt(0)?.uri?.toString() ?: "")
 
-                        if (currentContent != lastCheckedClipboard && !showClipboardDialog) {
+                        if (signature != lastCheckedClipboard && !showClipboardDialog) {
                             Log.d("MainActivity", "New clipboard content detected with timestamp: $timestamp")
                             clipboardData = clipData
                             clipboardTimestamp = timestamp
-                            lastCheckedClipboard = currentContent
+                            lastCheckedClipboard = signature
                             showClipboardDialog = true
                         } else {
                             Log.d("MainActivity", "Clipboard content unchanged or dialog already showing")
@@ -257,6 +271,10 @@ fun MainApp(
             },
             onDismiss = {
                 showClipboardDialog = false
+            },
+            onProcessed = {
+                // 无论保存还是取消，都标记当前剪贴板为已处理
+                markProcessed(clipboardTimestamp, lastCheckedClipboard)
             }
         )
     }
@@ -266,7 +284,8 @@ fun MainApp(
 fun ClipboardConfirmDialog(
     clipData: ClipData,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onProcessed: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -393,12 +412,20 @@ fun ClipboardConfirmDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = {
+                onConfirm()
+                // 标记已处理（保存）
+                onProcessed()
+            }) {
                 Text("保存")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = {
+                onDismiss()
+                // 标记已处理（取消也视为已处理，避免重复弹）
+                onProcessed()
+            }) {
                 Text("取消")
             }
         }

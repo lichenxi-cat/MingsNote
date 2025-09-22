@@ -20,6 +20,24 @@ class SettingsRepository @Inject constructor(
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<UserSettings> = _settings.asStateFlow()
 
+    // Last processed clipboard timestamp/content signature
+    private val KEY_LAST_CLIPBOARD_TS = "last_clipboard_ts"
+    private val KEY_LAST_CLIPBOARD_SIG = "last_clipboard_sig"
+
+    fun getLastClipboardTimestamp(): Long =
+        sharedPreferences.getLong(KEY_LAST_CLIPBOARD_TS, -1L)
+
+    fun getLastClipboardSignature(): String? =
+        sharedPreferences.getString(KEY_LAST_CLIPBOARD_SIG, null)
+
+    fun markClipboardProcessed(timestamp: Long?, signature: String?) {
+        sharedPreferences.edit().apply {
+            if (timestamp != null) putLong(KEY_LAST_CLIPBOARD_TS, timestamp)
+            if (signature != null) putString(KEY_LAST_CLIPBOARD_SIG, signature)
+            apply()
+        }
+    }
+
     private fun loadSettings(): UserSettings {
         return UserSettings(
             isScreenshotTriggerEnabled = sharedPreferences.getBoolean("screenshot_trigger", true),

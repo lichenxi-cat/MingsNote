@@ -55,12 +55,7 @@ class NoteDetailViewModel @Inject constructor(
         }
     }
 
-    fun saveNote(content: String) {
-        if (content.isBlank()) {
-            _errorMessage.value = "Note content cannot be empty"
-            return
-        }
-
+    fun saveNote(title: String?, content: String) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -77,22 +72,30 @@ class NoteDetailViewModel @Inject constructor(
                 if (currentNote != null) {
                     // 更新现有笔记
                     val updatedNote = currentNote.copy(
+                        title = title,
                         content = content,
                         updatedAt = Clock.System.now(),
                         hasReminder = reminderTime != null,
                         reminderTime = reminderTime
                     )
                     noteRepository.updateNote(updatedNote)
+                    // 立刻同步到界面（用于刷新顶部“最后修改时间”等）
+                    _note.value = updatedNote
                 } else {
                     // 创建新笔记
                     val newNote = Note(
+                        title = title,
                         content = content,
                         hasReminder = reminderTime != null,
                         reminderTime = reminderTime,
                         createdAt = Clock.System.now(),
                         updatedAt = Clock.System.now()
                     )
-                    noteRepository.insertNote(newNote)
+                    val newId = noteRepository.insertNote(newNote)
+                    val createdNote = newNote.copy(id = newId)
+                    _note.value = createdNote
+                    // 可选：更新路由参数，后续返回或刷新时使用
+                    savedStateHandle["noteId"] = newId
                 }
             } catch (e: Exception) {
                 _errorMessage.value = "Failed to save note"

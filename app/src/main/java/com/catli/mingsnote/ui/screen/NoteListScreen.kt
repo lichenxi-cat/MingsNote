@@ -211,9 +211,9 @@ private fun NoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 内容文本
+                // 标题或内容摘要
                 Text(
-                    text = extractTextContent(note.content),
+                    text = note.title?.takeIf { it.isNotBlank() } ?: extractTextContent(note.content),
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -260,7 +260,7 @@ private fun NoteCard(
                         .padding(vertical = AppDimensions.current.spaceExtraSmall)
                 ) {
                     Text(
-                        text = formatDateTime(note.createdAt),
+                        text = formatDateTime(note.updatedAt),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(
@@ -358,11 +358,6 @@ private fun EmptyState() {
                 text = "No notes yet",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-            )
-            Text(
-                text = "Take a screenshot with text to get started",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
             )
         }
     }

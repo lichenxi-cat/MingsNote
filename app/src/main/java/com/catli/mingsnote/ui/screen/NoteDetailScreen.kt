@@ -32,10 +32,18 @@ import coil.request.ImageRequest
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.catli.mingsnote.ui.theme.AppDimensions
 import com.catli.mingsnote.ui.viewmodel.NoteDetailViewModel
+import com.catli.mingsnote.ui.component.ComposeRichEditor
+import com.catli.mingsnote.ui.component.SpanRichEditText
 import android.util.Log
 import kotlinx.datetime.toJavaInstant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,21 +59,46 @@ fun NoteDetailScreen(
     val detectedTimes by viewModel.detectedTimes.collectAsState()
 
     var content by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     // 初始化内容
     LaunchedEffect(note) {
         note?.let {
-            if (content.isEmpty()) {
-                content = it.content
-            }
+            if (content.isEmpty()) content = it.content
+            if (title.isEmpty()) title = it.title ?: ""
         }
     }
 
-    // 实时保存逻辑 - 内容变化立即保存（包括清空）
-    LaunchedEffect(content) {
-        if (content != (note?.content ?: "")) {
-            viewModel.saveNote(content)
+    // 实时保存逻辑 - 内容变化去抖保存
+    LaunchedEffect(title, content) {
+        kotlinx.coroutines.delay(500)
+        if (title != (note?.title ?: "") || content != (note?.content ?: "")) {
+            viewModel.saveNote(title.ifBlank { null }, content)
+        }
+    }
+
+    val editorRef = remember { arrayOf<SpanRichEditText?>(null) }
+    var pendingInsertUri by remember { mutableStateOf<Uri?>(null) }
+    val context = LocalContext.current
+    val pickImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        Log.d("NoteDetail", "GetContent result uri=${uri}")
+        uri?.let {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    it, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {}
+            val editor = editorRef[0]
+            if (editor != null) {
+                editor.insertImageFromUri(it)
+            } else {
+                pendingInsertUri = it
+            }
+        } ?: run {
+            Log.d("NoteDetail", "GetContent cancelled or null uri")
         }
     }
 
@@ -74,14 +107,29 @@ fun NoteDetailScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text(
-                            text = if (noteId == -1L) "New Note" else "Edit Note",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = title,
+                            onValueChange = { title = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.titleLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            decorationBox = { inner ->
+                                if (title.isBlank()) {
+                                    Text(
+                                        text = "Untitled",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                    )
+                                }
+                                inner()
+                            }
                         )
-                        if (note != null) {
+                        val updatedAt = note?.updatedAt
+                        if (updatedAt != null) {
                             Text(
-                                text = formatDateTime(note!!.updatedAt),
+                                text = formatDateTime(updatedAt),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -94,14 +142,28 @@ fun NoteDetailScreen(
                     }
                 },
                 actions = {
-                    if (note != null) {
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = "Delete",
-                                tint = MaterialTheme.colorScheme.error
-                            )
+                    // Add image is available for new and existing notes
+                    IconButton(onClick = {
+                        pickImageLauncher.launch(arrayOf("image/*"))
+                    }) {
+                        Icon(
+                            Icons.Default.AddPhotoAlternate,
+                            contentDescription = "Add Image"
+                        )
+                    }
+                    // Delete: existing -> confirm and delete; new note -> discard and back
+                    IconButton(onClick = {
+                        if (note == null) {
+                            onNavigateBack()
+                        } else {
+                            showDeleteDialog = true
                         }
+                    }) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = "Delete",
+                            tint = MaterialTheme.colorScheme.error
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -135,6 +197,13 @@ fun NoteDetailScreen(
                     content = content,
                     onContentChange = {
                         content = it
+                    },
+                    onEditorReady = { editor ->
+                        editorRef[0] = editor
+                        pendingInsertUri?.let { uri ->
+                            editor.insertImageFromUri(uri)
+                            pendingInsertUri = null
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -319,8 +388,17 @@ private fun formatDateTime(instant: kotlinx.datetime.Instant): String {
         .atZone(ZoneId.systemDefault())
         .toLocalDateTime()
 
-    val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy 'at' h:mm a")
-    return localDateTime.format(formatter)
+    return DateTimeFormatter
+        .ofLocalizedDateTime(FormatStyle.MEDIUM)
+        .withLocale(Locale.getDefault())
+        .format(localDateTime)
+}
+
+private fun deriveTitle(content: String): String {
+    // 取首行非空文字，去掉图片标记
+    val noImages = content.replace(Regex("\\[\\[IMAGE:[^\\]]+\\]\\]"), "").trim()
+    val firstLine = noImages.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
+    return firstLine.take(30)
 }
 
 /**
@@ -330,7 +408,8 @@ private fun formatDateTime(instant: kotlinx.datetime.Instant): String {
 private fun StickyNoteCard(
     content: String,
     onContentChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEditorReady: (SpanRichEditText) -> Unit = {}
 ) {
     Box(
         modifier = modifier
@@ -388,10 +467,11 @@ private fun StickyNoteCard(
                 )
 
 
-                // 富文本显示/编辑区域
-                RichContentEditor(
+                // 富文本显示/编辑区域（使用稳定的 RichEditText 封装）
+                ComposeRichEditor(
                     content = content,
                     onContentChange = onContentChange,
+                    onEditorReady = onEditorReady,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
@@ -449,8 +529,7 @@ private fun RichContentEditor(
             )
         } else {
             // 富文本编辑器：可视化编辑
-            RichTextEditor(
-                contentItems = contentItems,
+            ComposeRichEditor(
                 content = content,
                 onContentChange = onContentChange,
                 modifier = Modifier.fillMaxSize()
@@ -459,150 +538,7 @@ private fun RichContentEditor(
     }
 }
 
-/**
- * 真正的富文本编辑器 - 统一编辑区域，图文混排
- */
-@Composable
-private fun RichTextEditor(
-    contentItems: List<ContentItem>,
-    content: String,
-    onContentChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    // 统一的编辑器，显示所有内容
-    Column(modifier = modifier) {
-        // 主编辑区域 - 混合显示文字和图片
-        if (contentItems.isEmpty()) {
-            // 空内容时的编辑框
-            OutlinedTextField(
-                value = content,
-                onValueChange = onContentChange,
-                modifier = Modifier.fillMaxSize(),
-                placeholder = {
-                    Text(
-                        text = "Write your note here...\n\n✨ Tip: Include time references like '明天下午3点' to set reminders automatically!",
-                        color = androidx.compose.ui.graphics.Color(0xFF8D6E63).copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    focusedTextColor = androidx.compose.ui.graphics.Color(0xFF3E2723),
-                    unfocusedTextColor = androidx.compose.ui.graphics.Color(0xFF3E2723)
-                ),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = androidx.compose.ui.graphics.Color(0xFF3E2723),
-                    lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.2f
-                )
-            )
-        } else {
-            // 有内容时的混合显示和编辑
-            MixedContentEditor(
-                content = content,
-                contentItems = contentItems,
-                onContentChange = onContentChange,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    }
-}
 
-/**
- * 混合内容编辑器 - 图文内联显示，图片夹在文本之间
- */
-@Composable
-private fun MixedContentEditor(
-    content: String,
-    contentItems: List<ContentItem>,
-    onContentChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var editingIndex by remember { mutableStateOf<Int?>(null) }
-    var editingText by remember { mutableStateOf("") }
-
-    LazyColumn(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        itemsIndexed(contentItems) { index, item ->
-            when (item) {
-                is ContentItem.Text -> {
-                    if (editingIndex == index) {
-                        // 正在编辑的文本块
-                        OutlinedTextField(
-                            value = editingText,
-                            onValueChange = { newValue ->
-                                editingText = newValue
-                                // 实时更新内容
-                                val newItems = contentItems.toMutableList()
-                                newItems[index] = ContentItem.Text(newValue)
-                                onContentChange(reconstructContent(newItems))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                                focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                focusedTextColor = androidx.compose.ui.graphics.Color(0xFF3E2723),
-                                unfocusedTextColor = androidx.compose.ui.graphics.Color(0xFF3E2723)
-                            ),
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = androidx.compose.ui.graphics.Color(0xFF3E2723),
-                                lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.2f
-                            ),
-                            minLines = if (item.text.isBlank()) 2 else maxOf(2, item.text.count { it == '\n' } + 1)
-                        )
-                    } else {
-                        // 静态显示的文本块
-                        Text(
-                            text = if (item.text.isNotBlank()) item.text else "点击编辑...",
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                color = if (item.text.isNotBlank())
-                                    androidx.compose.ui.graphics.Color(0xFF3E2723)
-                                else androidx.compose.ui.graphics.Color(0xFF8D6E63).copy(alpha = 0.7f),
-                                lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.2f
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    editingIndex = index
-                                    editingText = item.text
-                                }
-                                .padding(vertical = 8.dp, horizontal = 4.dp)
-                                .defaultMinSize(minHeight = 40.dp)
-                        )
-                    }
-                }
-                is ContentItem.Image -> {
-                    // 图片块 - 占据完整一行，但可以夹在文本之间
-                    ImageDisplay(
-                        imagePath = item.path,
-                        onDeleteImage = {
-                            val newContent = content.replace("[[IMAGE:${item.path}]]", "")
-                                .replace(Regex("\n{3,}"), "\n\n")
-                                .trim()
-                            onContentChange(newContent)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                    )
-                }
-            }
-        }
-    }
-
-    // 点击其他地方时退出编辑模式
-    LaunchedEffect(contentItems.size) {
-        if (editingIndex != null && editingIndex!! >= contentItems.size) {
-            editingIndex = null
-        }
-    }
-}
 
 /**
  * 图片显示组件 - 简洁的图片展示和删除功能

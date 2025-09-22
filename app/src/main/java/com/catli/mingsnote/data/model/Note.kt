@@ -9,6 +9,7 @@ import kotlinx.datetime.Instant
 data class Note(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+    val title: String? = null,
     val content: String, // 现在支持富文本格式，包含图片引用
     val extractedText: String? = null,  // 从截图中提取的文字
     val hasReminder: Boolean = false,
