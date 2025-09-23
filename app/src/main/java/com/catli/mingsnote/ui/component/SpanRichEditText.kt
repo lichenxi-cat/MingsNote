@@ -22,8 +22,8 @@ import java.io.InputStream
 import java.util.UUID
 
 /**
- * A minimal rich edit text that supports inserting images as spans and
- * serializing to/from a string with markers like [[IMAGE:/path/to/file]].
+ * 简化的富文本编辑器，支持插入图片作为内联元素
+ * 并可以序列化为字符串，格式如 [[IMAGE:/path/to/file]]
  */
 class SpanRichEditText @JvmOverloads constructor(
     context: Context,
@@ -31,9 +31,17 @@ class SpanRichEditText @JvmOverloads constructor(
 ) : AppCompatEditText(context, attrs) {
 
     companion object {
+        private const val TAG = "SpanRichEditText"
         private const val IMAGE_MARKER_PREFIX = "[[IMAGE:"
         private const val IMAGE_MARKER_SUFFIX = "]]"
         private const val OBJECT_REPLACEMENT_CHAR = '\uFFFC'
+
+        // 时间相关常量
+        private const val SCROLL_DETECTION_THRESHOLD_MS = 100L
+        private const val SCROLL_RESET_DELAY_MS = 100L
+
+        // 图片显示相关常量
+        private const val IMAGE_WIDTH_RATIO = 0.85f
     }
 
     private class PathImageSpan(val path: String, drawable: BitmapDrawable) :
@@ -49,11 +57,11 @@ class SpanRichEditText @JvmOverloads constructor(
         isLongClickable = true
         isCursorVisible = true
         setTextIsSelectable(false)
-        // Match Compose text style
+        // 匹配 Compose 文本样式
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         setLineSpacing(0f, 1.0f)
         includeFontPadding = false
-        // Left align content, keep cursor on text baseline
+        // 左对齐内容，光标保持在文本基线上
         gravity = Gravity.TOP or Gravity.START
         textAlignment = TEXT_ALIGNMENT_TEXT_START
         setHorizontallyScrolling(false)
@@ -80,13 +88,13 @@ class SpanRichEditText @JvmOverloads constructor(
             android.view.MotionEvent.ACTION_MOVE -> {
                 // 如果移动距离较大，认为是滚动
                 val deltaTime = System.currentTimeMillis() - lastTouchTime
-                if (deltaTime > 100) { // 100ms后的移动认为是滚动
+                if (deltaTime > SCROLL_DETECTION_THRESHOLD_MS) { // 移动认为是滚动
                     isScrolling = true
                 }
             }
             android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                 // 延迟重置滚动状态，避免滚动结束瞬间的选择变化
-                postDelayed({ isScrolling = false }, 100)
+                postDelayed({ isScrolling = false }, SCROLL_RESET_DELAY_MS)
             }
         }
         return super.onTouchEvent(event)
@@ -117,9 +125,9 @@ class SpanRichEditText @JvmOverloads constructor(
                 val layout = layout
                 if (layout != null && selStart >= 0) {
                     if (selStart < lastCursorPosition) {
-                        // Moving left
+                        // 向左移动
 
-                        // Case A: Check if we're at line start and previous line has image
+                        // 情况A：检查是否在行首且上一行有图片
                         val line = layout.getLineForOffset(selStart)
                         val lineStart = layout.getLineStart(line)
 
@@ -139,12 +147,12 @@ class SpanRichEditText @JvmOverloads constructor(
                             }
                         }
 
-                        // Case B: Check if cursor is just after an image and moving left
+                        // 情况B：检查光标是否在图片后且向左移动
                         val spans = editable.getSpans(selStart, selStart, PathImageSpan::class.java)
                         if (spans.isEmpty() && selStart > 0) {
                             val prevSpans = editable.getSpans(selStart - 1, selStart, PathImageSpan::class.java)
                             if (prevSpans.isNotEmpty()) {
-                                // We're right after an image, move to before the image
+                                // 我们在图片后，移动到图片前
                                 val spanStart = editable.getSpanStart(prevSpans[0])
                                 adjustingSelection = true
                                 setSelection(spanStart.coerceAtLeast(0))
@@ -239,11 +247,11 @@ class SpanRichEditText @JvmOverloads constructor(
     fun insertImageAtCursor(path: String) {
         val file = File(path)
         if (!file.exists()) return
-        val bm = decodeScaledBitmap(file)
+        val bm = decodeScaledBitmap(file) ?: return
         val drawable = BitmapDrawable(resources, bm)
         // set bounds to display
         val maxWidth = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val targetWidth = (maxWidth * 0.85f).toInt()
+        val targetWidth = (maxWidth * IMAGE_WIDTH_RATIO).toInt()
         val ratio = bm.height.toFloat() / bm.width.toFloat()
         val targetHeight = (targetWidth * ratio).toInt()
         drawable.setBounds(0, 0, targetWidth, targetHeight)
@@ -253,13 +261,13 @@ class SpanRichEditText @JvmOverloads constructor(
 
         var insertPos = selectionStart.coerceAtLeast(0)
 
-        // Ensure the image starts at a new line
+        // 确保图片从新行开始
         if (insertPos > 0 && editable[insertPos - 1] != '\n') {
             editable.insert(insertPos, "\n")
             insertPos += 1
         }
 
-        // Insert replacement char for the image
+        // 为图片插入替换字符
         editable.insert(insertPos, OBJECT_REPLACEMENT_CHAR.toString())
         editable.setSpan(span, insertPos, insertPos + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
 
@@ -268,14 +276,22 @@ class SpanRichEditText @JvmOverloads constructor(
     }
 
 
-    private fun decodeScaledBitmap(file: File): Bitmap {
-        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, opts)
-        val maxW = (resources.displayMetrics.widthPixels * 0.85f).toInt()
-        var inSample = 1
-        while ((opts.outWidth / inSample) > maxW) inSample *= 2
-        val real = BitmapFactory.Options().apply { inSampleSize = inSample }
-        return BitmapFactory.decodeFile(file.absolutePath, real)
+    private fun decodeScaledBitmap(file: File): Bitmap? {
+        return try {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+            val maxW = (resources.displayMetrics.widthPixels * IMAGE_WIDTH_RATIO).toInt()
+            var inSample = 1
+            while ((opts.outWidth / inSample) > maxW) inSample *= 2
+            val real = BitmapFactory.Options().apply { inSampleSize = inSample }
+            BitmapFactory.decodeFile(file.absolutePath, real)
+        } catch (e: OutOfMemoryError) {
+            android.util.Log.e(TAG, "Out of memory when decoding image: ${file.absolutePath}", e)
+            null
+        } catch (e: Exception) {
+            android.util.Log.e(TAG, "Failed to decode image: ${file.absolutePath}", e)
+            null
+        }
     }
 
 
@@ -323,7 +339,7 @@ class SpanRichEditText @JvmOverloads constructor(
                 insertImageAtCursor(saved)
             }
         } catch (e: Exception) {
-            android.util.Log.e("SpanRichEditText", "Failed to insert image from URI: ${e.message}", e)
+            android.util.Log.e(TAG, "Failed to insert image from URI: ${e.message}", e)
         }
     }
 
@@ -331,21 +347,21 @@ class SpanRichEditText @JvmOverloads constructor(
         if (keyCode == android.view.KeyEvent.KEYCODE_DEL) {
             if (deleteAdjacentImage()) return true
         }
-        // Handle left arrow navigation (covers both hardware keys and some soft keyboards)
+        // 处理左箭头导航，覆盖硬件按键和部分软键盘
         if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT) {
             val e = editableText
             val cursor = selectionStart.coerceAtLeast(0)
             if (e != null && cursor > 0) {
-                // Case 1: Check if we're right after an image
+                // 情况1：检查是否在图片后
                 val spans = e.getSpans(cursor - 1, cursor, PathImageSpan::class.java)
                 if (spans.isNotEmpty()) {
-                    // Move to before the image
+                    // 移动到图片前
                     val spanStart = e.getSpanStart(spans[0])
                     setSelection(spanStart.coerceAtLeast(0))
                     return true
                 }
 
-                // Case 2: Check if previous char is newline and there's an image before it
+                // 情况2：检查上一个字符是否是换行且之前有图片
                 if (e[cursor - 1] == '\n') {
                     val prevSpans = e.getSpans((cursor - 2).coerceAtLeast(0), cursor - 1, PathImageSpan::class.java)
                     if (prevSpans.isNotEmpty()) {
@@ -359,7 +375,7 @@ class SpanRichEditText @JvmOverloads constructor(
     }
 
     override fun onKeyPreIme(keyCode: Int, event: android.view.KeyEvent?): Boolean {
-        // Try to catch more keyboard events before they reach the IME
+        // 尝试在键盘事件到达IME之前拦截更多事件
         if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT && event?.action == android.view.KeyEvent.ACTION_DOWN) {
             return onKeyDown(keyCode, event)
         }
@@ -370,16 +386,16 @@ class SpanRichEditText @JvmOverloads constructor(
         val e = editableText ?: return false
         var cursor = selectionStart.coerceAtLeast(0)
         if (cursor > e.length) cursor = e.length
-        // at newline right after image
+        // 在图片后的换行处
         if (cursor > 0 && e[cursor - 1] == '\n') {
             val spans = e.getSpans((cursor - 2).coerceAtLeast(0), cursor - 1, PathImageSpan::class.java)
             if (spans.isNotEmpty()) {
                 val span = spans[0]
                 var start = e.getSpanStart(span)
                 var end = e.getSpanEnd(span)
-                // remove single trailing newline
+                // 移除单个末尾换行
                 if (end < e.length && e[end] == '\n') e.delete(end, end + 1)
-                // remove preceding newline if exists
+                // 如果存在，移除前导换行
                 if (start > 0 && e[start - 1] == '\n') { e.delete(start - 1, start); start -= 1; end -= 1 }
                 e.removeSpan(span)
                 e.delete(start, end)
@@ -387,7 +403,7 @@ class SpanRichEditText @JvmOverloads constructor(
                 return true
             }
         }
-        // directly on the object replacement char
+        // 直接在对象替换字符上
         if (cursor > 0) {
             val spans = e.getSpans(cursor - 1, cursor, PathImageSpan::class.java)
             if (spans.isNotEmpty()) {

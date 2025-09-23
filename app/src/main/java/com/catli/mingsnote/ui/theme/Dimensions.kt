@@ -39,7 +39,16 @@ data class Dimensions(
 
     // 屏幕边距
     val screenPadding: Dp = 16.dp,
-    val contentMaxWidth: Dp = 840.dp // Material Design 推荐的内容最大宽度
+    val contentMaxWidth: Dp = 840.dp, // Material Design 推荐的内容最大宽度
+
+    // 剪贴板对话框相关
+    val clipboardPreviewTextLength: Int = 100,
+    val clipboardMaxPreviewImages: Int = 4,
+    val clipboardSingleImageHeight: Dp = 120.dp,
+    val clipboardGridImageHeight: Dp = 80.dp,
+    val clipboardImageCornerRadius: Dp = 8.dp,
+    val clipboardGridImageCornerRadius: Dp = 4.dp,
+    val clipboardImageSpacing: Dp = 4.dp
 )
 
 /**
@@ -66,7 +75,15 @@ val CompactDimensions = Dimensions(
     minTouchTarget = 44.dp,
     searchBarHeight = 56.dp,
     screenPadding = 16.dp,
-    contentMaxWidth = 840.dp
+    contentMaxWidth = 840.dp,
+
+    clipboardPreviewTextLength = 100,
+    clipboardMaxPreviewImages = 4,
+    clipboardSingleImageHeight = 120.dp,
+    clipboardGridImageHeight = 80.dp,
+    clipboardImageCornerRadius = 8.dp,
+    clipboardGridImageCornerRadius = 4.dp,
+    clipboardImageSpacing = 4.dp
 )
 
 /**
@@ -93,7 +110,15 @@ val MediumDimensions = Dimensions(
     minTouchTarget = 48.dp,
     searchBarHeight = 60.dp,
     screenPadding = 24.dp,
-    contentMaxWidth = 840.dp
+    contentMaxWidth = 840.dp,
+
+    clipboardPreviewTextLength = 150,
+    clipboardMaxPreviewImages = 6,
+    clipboardSingleImageHeight = 160.dp,
+    clipboardGridImageHeight = 100.dp,
+    clipboardImageCornerRadius = 12.dp,
+    clipboardGridImageCornerRadius = 6.dp,
+    clipboardImageSpacing = 6.dp
 )
 
 /**
@@ -120,7 +145,15 @@ val ExpandedDimensions = Dimensions(
     minTouchTarget = 52.dp,
     searchBarHeight = 64.dp,
     screenPadding = 32.dp,
-    contentMaxWidth = 1200.dp
+    contentMaxWidth = 1200.dp,
+
+    clipboardPreviewTextLength = 200,
+    clipboardMaxPreviewImages = 8,
+    clipboardSingleImageHeight = 200.dp,
+    clipboardGridImageHeight = 120.dp,
+    clipboardImageCornerRadius = 16.dp,
+    clipboardGridImageCornerRadius = 8.dp,
+    clipboardImageSpacing = 8.dp
 )
 
 /**

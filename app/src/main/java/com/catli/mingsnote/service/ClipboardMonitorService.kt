@@ -1,6 +1,7 @@
 package com.catli.mingsnote.service
 
 import android.app.Service
+import com.catli.mingsnote.base.BaseService
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -11,6 +12,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import com.catli.mingsnote.BuildConfig
 import com.catli.mingsnote.data.model.Note
 import com.catli.mingsnote.data.repository.NoteRepository
 import com.catli.mingsnote.data.repository.SettingsRepository
@@ -22,7 +24,7 @@ import java.io.InputStream
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class ClipboardMonitorService : Service() {
+class ClipboardMonitorService : BaseService() {
 
     @Inject
     lateinit var noteRepository: NoteRepository
@@ -64,7 +66,9 @@ class ClipboardMonitorService : Service() {
             try {
                 val settings = settingsRepository.settings.value
                 if (!settings.isClipboardTriggerEnabled) {
-                    Log.d(TAG, "Clipboard trigger is disabled")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Clipboard trigger is disabled")
+                    }
                     return@launch
                 }
 
@@ -74,7 +78,9 @@ class ClipboardMonitorService : Service() {
                 }
 
                 lastClipData = clipData
-                Log.d(TAG, "Clipboard changed, processing content...")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Clipboard changed, processing content...")
+                }
 
                 processClipboardContent(clipData, settings.isConfirmationEnabled)
             } catch (e: Exception) {
@@ -106,7 +112,9 @@ class ClipboardMonitorService : Service() {
 
                             if (mimeType?.startsWith("image/") == true) {
                                 hasImage = true
-                                Log.d(TAG, "Found image in clipboard: $uri")
+                                if (BuildConfig.DEBUG) {
+                                    Log.d(TAG, "Found image in clipboard: $uri")
+                                }
                                 // 这里可以处理图片，比如保存到文件或提取文本
                             } else {
                                 // 尝试读取URI内容作为文本
@@ -125,7 +133,9 @@ class ClipboardMonitorService : Service() {
 
             val finalContent = content.toString().trim()
             if (finalContent.isNotEmpty()) {
-                Log.d(TAG, "Captured clipboard content: $finalContent")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Captured clipboard content: $finalContent")
+                }
 
                 val triggerInfo = TriggerInfo(
                     content = finalContent,
@@ -136,7 +146,9 @@ class ClipboardMonitorService : Service() {
 
                 contentCaptureHandler.handleCapturedContent(triggerInfo)
             } else if (hasImage) {
-                Log.d(TAG, "Captured clipboard image without text")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Captured clipboard image without text")
+                }
 
                 val triggerInfo = TriggerInfo(
                     content = "[Image from clipboard]",

@@ -9,15 +9,14 @@ import org.junit.runner.RunWith
 import org.junit.Assert.*
 
 /**
- * Instrumented test, which will execute on an Android device.
- *
- * See [testing documentation](http://d.android.com/tools/testing).
+ * 集成测试示例
+ * TODO: 添加真正的集成测试，如数据库操作、UI 交互等的测试
  */
 @RunWith(AndroidJUnit4::class)
 class ExampleInstrumentedTest {
     @Test
     fun useAppContext() {
-        // Context of the app under test.
+        // 测试应用的上下文
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals("com.catli.mingsnote", appContext.packageName)
     }

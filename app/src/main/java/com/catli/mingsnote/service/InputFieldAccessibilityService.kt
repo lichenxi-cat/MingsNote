@@ -1,6 +1,7 @@
 package com.catli.mingsnote.service
 
 import android.accessibilityservice.AccessibilityService
+import com.catli.mingsnote.base.BaseAccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -10,6 +11,7 @@ import android.os.Looper
 import java.io.File
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import com.catli.mingsnote.BuildConfig
 import android.view.accessibility.AccessibilityNodeInfo
 import com.catli.mingsnote.data.repository.NoteRepository
 import com.catli.mingsnote.data.repository.SettingsRepository
@@ -24,7 +26,7 @@ import kotlinx.coroutines.*
  * 只负责监听截图事件，通过 ContentCaptureHandler 处理内容捕获
  * 注意：为了保护用户隐私，不监听任何实时文本输入或变化事件
  */
-open class InputFieldAccessibilityService : AccessibilityService() {
+open class InputFieldAccessibilityService : BaseAccessibilityService() {
 
     @EntryPoint
     @InstallIn(SingletonComponent::class)
@@ -48,6 +50,13 @@ open class InputFieldAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "InputFieldService"
+
+        // 时间相关常量
+        private const val SCREENSHOT_TRIGGER_COOLDOWN_MS = 1000L
+        private const val UI_STABILIZATION_DELAY_MS = 500L
+
+        // 文本长度阈值
+        private const val MIN_TEXT_LENGTH = 1
     }
 
     override fun onCreate() {
@@ -64,7 +73,7 @@ open class InputFieldAccessibilityService : AccessibilityService() {
             contentCaptureHandler = entryPoint.contentCaptureHandler()
             Log.i(TAG, "Hilt dependencies injected successfully")
         } catch (e: Exception) {
-            Log.e(TAG, "❌ Failed to inject Hilt dependencies", e)
+            Log.e(TAG, "[ERROR] Failed to inject Hilt dependencies", e)
             // 依赖注入失败，服务无法正常工作
             return
         }
@@ -82,7 +91,7 @@ open class InputFieldAccessibilityService : AccessibilityService() {
         // 注册截图监听器
         registerScreenshotObserver()
 
-        Log.i(TAG, "✅ Service fully operational")
+        Log.i(TAG, "[SUCCESS] Service fully operational")
     }
 
     /**
@@ -92,13 +101,13 @@ open class InputFieldAccessibilityService : AccessibilityService() {
         try {
             val rootNode = rootInActiveWindow
             if (rootNode != null) {
-                Log.i(TAG, "✓ Accessibility permissions granted")
+                Log.i(TAG, "[OK] Accessibility permissions granted")
                 rootNode.recycle()
             } else {
-                Log.w(TAG, "⚠️ No accessibility node available")
+                Log.w(TAG, "[WARNING] No accessibility node available")
             }
         } catch (e: Exception) {
-            Log.e(TAG, "❌ Accessibility permission check failed", e)
+            Log.e(TAG, "[ERROR] Accessibility permission check failed", e)
         }
     }
 
@@ -137,9 +146,9 @@ open class InputFieldAccessibilityService : AccessibilityService() {
             }
 
             if (pathsRegistered == 0) {
-                Log.w(TAG, "⚠️ No screenshot paths could be monitored!")
+                Log.w(TAG, "[WARNING] No screenshot paths could be monitored!")
             } else {
-                Log.i(TAG, "✅ Total paths monitored: $pathsRegistered")
+                Log.i(TAG, "[SUCCESS] Total paths monitored: $pathsRegistered")
             }
 
         } catch (e: Exception) {
@@ -177,7 +186,7 @@ open class InputFieldAccessibilityService : AccessibilityService() {
         // 只处理图片文件，减少日志噪音
         if (fileName.endsWith(".jpg") || fileName.endsWith(".png") || fileName.endsWith(".jpeg")) {
             if (isScreenshotFileName(fileName)) {
-                Log.i(TAG, "🎯 Screenshot detected: $fileName")
+                Log.i(TAG, "[DETECTED] Screenshot detected: $fileName")
                 handleScreenshotTrigger()
             }
         }
@@ -232,27 +241,33 @@ open class InputFieldAccessibilityService : AccessibilityService() {
         if (::settingsRepository.isInitialized) {
             val settings = settingsRepository.settings.value
             if (!settings.isScreenshotTriggerEnabled) {
-                Log.d(TAG, "⏭️ Screenshot trigger is disabled")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "[SKIP] Screenshot trigger is disabled")
+                }
                 return
             }
         }
 
         val currentTime = System.currentTimeMillis()
 
-        // 防止重复触发（1秒内只处理一次截图事件）
-        if (currentTime - lastScreenshotTime < 1000) {
-            Log.d(TAG, "⏭️ Skipping duplicate screenshot event (${currentTime - lastScreenshotTime}ms ago)")
+        // 防止重复触发
+        if (currentTime - lastScreenshotTime < SCREENSHOT_TRIGGER_COOLDOWN_MS) {
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "[SKIP] Skipping duplicate screenshot event (${currentTime - lastScreenshotTime}ms ago)")
+            }
             return
         }
 
         lastScreenshotTime = currentTime
-        Log.i(TAG, "🎯 Processing screenshot event...")
+        Log.i(TAG, "[PROCESSING] Processing screenshot event...")
 
         // 延迟一下，等待UI稳定（避免截图瞬间的界面切换）
         Handler(Looper.getMainLooper()).postDelayed({
-            Log.i(TAG, "🔄 Delayed capture attempt...")
+            if (BuildConfig.DEBUG) {
+                Log.i(TAG, "[DELAYED] Delayed capture attempt...")
+            }
             attemptScreenshotCapture()
-        }, 500) // 延迟500ms
+        }, UI_STABILIZATION_DELAY_MS) // 延迟UI稳定
     }
 
     /**
@@ -261,27 +276,31 @@ open class InputFieldAccessibilityService : AccessibilityService() {
      */
     private fun attemptScreenshotCapture() {
         try {
-            Log.i(TAG, "🔍 Searching for active input field...")
+            Log.i(TAG, "[SEARCHING] Searching for active input field...")
 
             val rootNode = rootInActiveWindow
             if (rootNode == null) {
-                Log.w(TAG, "❌ No root window available")
+                Log.w(TAG, "[ERROR] No root window available")
                 return
             }
 
-            Log.d(TAG, "📱 Root window info: package=${rootNode.packageName}, class=${rootNode.className}")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "[INFO] Root window info: package=${rootNode.packageName}, class=${rootNode.className}")
+            }
 
             val focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
             if (focusedNode != null) {
                 val text = focusedNode.text?.toString()?.trim()
-                Log.d(TAG, "🎯 Found focused node: class=${focusedNode.className}, text='${text?.take(30)}', isEditable=${focusedNode.isEditable}")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "[FOUND] Found focused node: class=${focusedNode.className}, text='${text?.take(30)}', isEditable=${focusedNode.isEditable}")
+                }
 
-                if (!text.isNullOrEmpty() && text.length >= 1) {
-                    Log.i(TAG, "✅ Found focused input text: ${text.take(50)}...")
+                if (!text.isNullOrEmpty() && text.length >= MIN_TEXT_LENGTH) {
+                    Log.i(TAG, "[SUCCESS] Found focused input text: ${text.take(50)}...")
 
                     // 检查依赖是否可用
                     if (!::contentCaptureHandler.isInitialized) {
-                        Log.e(TAG, "❌ ContentCaptureHandler not available")
+                        Log.e(TAG, "[ERROR] ContentCaptureHandler not available")
                         rootNode.recycle()
                         focusedNode.recycle()
                         return
@@ -299,14 +318,20 @@ open class InputFieldAccessibilityService : AccessibilityService() {
                     focusedNode.recycle()
                     return
                 } else {
-                    Log.d(TAG, "❌ Text too short or empty: length=${text?.length}, text='$text'")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "[ERROR] Text too short or empty: length=${text?.length}, text='$text'")
+                    }
                 }
             } else {
-                Log.d(TAG, "🔍 No focused input node found")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "[INFO] No focused input node found")
+                }
             }
 
             rootNode.recycle()
-            Log.d(TAG, "❌ No suitable input text found")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "[INFO] No suitable input text found")
+            }
 
         } catch (e: Exception) {
             Log.e(TAG, "Failed to capture screenshot text", e)
@@ -344,7 +369,9 @@ open class InputFieldAccessibilityService : AccessibilityService() {
         screenshotFileObservers.forEach { observer ->
             try {
                 observer.stopWatching()
-                Log.d(TAG, "FileObserver stopped")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "FileObserver stopped")
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Error stopping FileObserver", e)
             }
@@ -356,6 +383,8 @@ open class InputFieldAccessibilityService : AccessibilityService() {
             serviceScope.coroutineContext[Job]?.children?.forEach { it.join() }
         }
 
-        Log.d(TAG, "Service destroyed and all resources cleaned up")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Service destroyed and all resources cleaned up")
+        }
     }
 }

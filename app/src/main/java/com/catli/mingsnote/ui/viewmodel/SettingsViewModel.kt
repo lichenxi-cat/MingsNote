@@ -45,9 +45,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun updateLanguage(language: String) {
+    fun updateLanguage(languageCode: String) {
         viewModelScope.launch {
-            settingsRepository.updateLanguage(language)
+            settingsRepository.updateLanguage(languageCode)
         }
     }
 }

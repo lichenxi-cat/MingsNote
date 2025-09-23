@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import com.catli.mingsnote.BuildConfig
 import kotlinx.datetime.Clock
 import java.io.File
 import java.io.FileOutputStream
@@ -93,7 +94,9 @@ class ImageManager @Inject constructor(
                 scaledBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, outputStream)
             }
 
-            Log.d(TAG, "Image saved: ${imageFile.absolutePath}")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Image saved: ${imageFile.absolutePath}")
+            }
             imageFile.absolutePath
 
         } catch (e: IOException) {
@@ -150,7 +153,9 @@ class ImageManager @Inject constructor(
         return try {
             val file = File(imagePath)
             if (file.exists() && file.delete()) {
-                Log.d(TAG, "Image deleted: $imagePath")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Image deleted: $imagePath")
+                }
                 true
             } else {
                 Log.w(TAG, "Failed to delete image: $imagePath")
@@ -170,7 +175,9 @@ class ImageManager @Inject constructor(
             imagesDir.listFiles()?.forEach { file ->
                 if (file.isFile && !referencedPaths.contains(file.absolutePath)) {
                     if (file.delete()) {
-                        Log.d(TAG, "Cleaned up orphaned image: ${file.name}")
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "Cleaned up orphaned image: ${file.name}")
+                        }
                     }
                 }
             }

@@ -12,10 +12,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.catli.mingsnote.service.ImageManager
 import com.catli.mingsnote.service.RichContentManager
+import com.catli.mingsnote.R
 import java.io.File
 
 /**
@@ -28,8 +30,6 @@ fun RichContentDisplay(
     richContentManager: RichContentManager? = null,
     imageManager: ImageManager? = null
 ) {
-    val context = LocalContext.current
-
     Column(modifier = modifier) {
         if (richContentManager?.hasImages(content) == true) {
             // 处理富文本内容（包含图片）
@@ -118,6 +118,7 @@ private fun ImageComponent(
     imagePath: String,
     imageManager: ImageManager?
 ) {
+    val context = LocalContext.current
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -129,10 +130,10 @@ private fun ImageComponent(
         try {
             bitmap = imageManager?.loadImage(imagePath)
             if (bitmap == null) {
-                error = "图片加载失败"
+                error = context.getString(R.string.rich_content_image_load_failed)
             }
         } catch (e: Exception) {
-            error = "图片加载出错: ${e.message}"
+            error = context.getString(R.string.rich_content_image_load_error, e.message ?: "Unknown error")
         } finally {
             isLoading = false
         }
@@ -169,7 +170,7 @@ private fun ImageComponent(
                             style = MaterialTheme.typography.headlineMedium
                         )
                         Text(
-                            text = error!!,
+                            text = error ?: "Unknown error",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center
@@ -184,14 +185,17 @@ private fun ImageComponent(
                 }
 
                 bitmap != null -> {
-                    Image(
-                        bitmap = bitmap!!.asImageBitmap(),
-                        contentDescription = "插入的图片",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Fit
-                    )
+                    val currentBitmap = bitmap
+                    if (currentBitmap != null) {
+                        Image(
+                            bitmap = currentBitmap.asImageBitmap(),
+                            contentDescription = stringResource(R.string.rich_content_inserted_image),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                 }
             }
         }

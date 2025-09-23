@@ -9,6 +9,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
@@ -33,7 +35,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.catli.mingsnote.ui.theme.AppDimensions
 import com.catli.mingsnote.ui.viewmodel.SettingsViewModel
+import com.catli.mingsnote.utils.LocaleHelper
+import com.catli.mingsnote.utils.AppRestartHelper
+import com.catli.mingsnote.R
 import kotlinx.coroutines.delay
+
+private const val TAG = "SettingsScreen"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,7 +102,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Settings",
+                        text = stringResource(R.string.settings_title),
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -103,7 +110,7 @@ fun SettingsScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.note_detail_back)
                         )
                     }
                 },
@@ -146,55 +153,67 @@ fun SettingsScreen(
             }
 
             // Features Section
-            SectionHeader(title = "Capture Triggers")
+            SectionHeader(title = stringResource(R.string.settings_capture_triggers))
 
             ToggleFeatureCard(
                 icon = Icons.Default.PhotoCamera,
-                title = "Screenshot Trigger",
-                description = "Capture input field text when you take screenshots",
+                title = stringResource(R.string.settings_screenshot_trigger),
+                description = stringResource(R.string.settings_screenshot_trigger_desc),
                 enabled = settings.isScreenshotTriggerEnabled,
                 onToggle = viewModel::updateScreenshotTrigger
             )
 
             ToggleFeatureCard(
                 icon = Icons.Default.ContentPaste,
-                title = "Clipboard Trigger",
-                description = "Save text when you copy content to clipboard",
+                title = stringResource(R.string.settings_clipboard_trigger),
+                description = stringResource(R.string.settings_clipboard_trigger_desc),
                 enabled = settings.isClipboardTriggerEnabled,
                 onToggle = viewModel::updateClipboardTrigger
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            SectionHeader(title = "Confirmation")
+            SectionHeader(title = stringResource(R.string.settings_confirmation))
 
             ToggleFeatureCard(
                 icon = Icons.Default.QuestionMark,
-                title = "Ask Before Saving",
-                description = "Show notification with Yes/No options before saving notes",
+                title = stringResource(R.string.settings_ask_before_saving),
+                description = stringResource(R.string.settings_ask_before_saving_desc),
                 enabled = settings.isConfirmationEnabled,
                 onToggle = viewModel::updateConfirmation
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            SectionHeader(title = "Features")
+            SectionHeader(title = stringResource(R.string.settings_language))
+
+            LanguageSelector(
+                currentLanguage = settings.languageCode,
+                onLanguageChange = { languageCode ->
+                    viewModel.updateLanguage(languageCode)
+                    // 优雅地重启应用以应用新语言，避免状态丢失
+                    AppRestartHelper.softRestart(context)
+                }
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+            SectionHeader(title = stringResource(R.string.settings_features))
 
             FeatureCard(
                 icon = Icons.Default.TextFields,
-                title = "Smart Text Capture",
-                description = "Directly read text from input fields in any app",
+                title = stringResource(R.string.settings_smart_text_capture),
+                description = stringResource(R.string.settings_smart_text_capture_desc),
                 enabled = true
             )
 
             FeatureCard(
                 icon = Icons.Default.Notifications,
-                title = "Smart Reminders",
-                description = "Create reminders from time-related text",
+                title = stringResource(R.string.settings_smart_reminders),
+                description = stringResource(R.string.settings_smart_reminders_desc),
                 enabled = true
             )
 
             // About Section
             Spacer(modifier = Modifier.height(8.dp))
-            SectionHeader(title = "About")
+            SectionHeader(title = stringResource(R.string.settings_about))
 
             AboutCard()
         }
@@ -237,9 +256,9 @@ private fun ServiceStatusCard(
 
             Text(
                 text = if (isEnabled) {
-                    "Service is Active"
+                    stringResource(R.string.settings_service_enabled)
                 } else {
-                    "Service is Disabled"
+                    stringResource(R.string.settings_service_disabled)
                 },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
@@ -247,9 +266,9 @@ private fun ServiceStatusCard(
 
             Text(
                 text = if (isEnabled) {
-                    "✓ 无障碍服务已启用，Ming's Note 正在监控截图"
+                    stringResource(R.string.settings_accessibility_enabled)
                 } else {
-                    "需要启用无障碍服务才能开始监控"
+                    stringResource(R.string.settings_accessibility_disabled)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -258,7 +277,7 @@ private fun ServiceStatusCard(
             // 添加状态说明文本
             if (!isEnabled) {
                 Text(
-                    text = "启用后，应用可以在你截图时自动捕获输入框中的文本内容",
+                    text = stringResource(R.string.settings_enable_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )
@@ -276,7 +295,7 @@ private fun ServiceStatusCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Enable Service")
+                    Text(stringResource(R.string.settings_enable_service))
                 }
             }
         }
@@ -349,7 +368,7 @@ private fun FeatureCard(
             if (enabled) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Enabled",
+                    contentDescription = stringResource(R.string.settings_enabled),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)
                 )
@@ -449,7 +468,7 @@ private fun HelpCard() {
                     modifier = Modifier.size(24.dp)
                 )
                 Text(
-                    text = "如何启用无障碍服务",
+                    text = stringResource(R.string.settings_help_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.secondary
@@ -461,19 +480,19 @@ private fun HelpCard() {
             ) {
                 HelpStep(
                     step = "1",
-                    text = "点击上方「启用服务」按钮，跳转到系统设置"
+                    text = stringResource(R.string.settings_help_step1)
                 )
                 HelpStep(
                     step = "2",
-                    text = "在无障碍功能列表中找到「Ming's Note」"
+                    text = stringResource(R.string.settings_help_step2)
                 )
                 HelpStep(
                     step = "3",
-                    text = "点击进入，然后打开「使用 Ming's Note」开关"
+                    text = stringResource(R.string.settings_help_step3)
                 )
                 HelpStep(
                     step = "4",
-                    text = "在弹出的对话框中点击「确定」确认授权"
+                    text = stringResource(R.string.settings_help_step4)
                 )
             }
 
@@ -486,13 +505,13 @@ private fun HelpCard() {
                     modifier = Modifier.padding(12.dp)
                 ) {
                     Text(
-                        text = "💡 小提示",
+                        text = stringResource(R.string.settings_tip_title),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.secondary
                     )
                     Text(
-                        text = "启用后，每次截图时应用会自动捕获当前屏幕输入框中的文本，无需手动操作",
+                        text = stringResource(R.string.settings_tip_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                     )
@@ -556,20 +575,20 @@ private fun AboutCard() {
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Ming's Note",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
 
             Text(
-                text = "Version 1.0.0",
+                text = stringResource(R.string.settings_version),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Text(
-                text = "An intelligent note-taking app that captures text from your screenshots automatically.",
+                text = stringResource(R.string.settings_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -610,7 +629,7 @@ private fun checkAccessibilityServiceEnabled(
 
         foundByStringMatch
     } catch (e: Exception) {
-        Log.e("SettingsScreen", "Error checking accessibility service", e)
+        Log.e(TAG, "Error checking accessibility service", e)
         false
     }
 }
@@ -653,9 +672,9 @@ private fun BatteryOptimizationCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isOptimizationDisabled) {
-                            "电池优化已关闭"
+                            stringResource(R.string.settings_battery_optimization_disabled)
                         } else {
-                            "需要关闭电池优化"
+                            stringResource(R.string.settings_battery_optimization_needed)
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -679,9 +698,9 @@ private fun BatteryOptimizationCard(
 
             Text(
                 text = if (isOptimizationDisabled) {
-                    "✓ 应用已加入电池优化白名单，可以在后台正常监听截图"
+                    stringResource(R.string.settings_battery_optimization_enabled_desc)
                 } else {
-                    "为了确保截图监听功能正常工作，需要将应用加入电池优化白名单"
+                    stringResource(R.string.settings_battery_optimization_disabled_desc)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -697,13 +716,13 @@ private fun BatteryOptimizationCard(
                         modifier = Modifier.padding(12.dp)
                     ) {
                         Text(
-                            text = "⚠️ 重要说明",
+                            text = stringResource(R.string.settings_battery_optimization_important),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.error
                         )
                         Text(
-                            text = "如果不关闭电池优化，应用在后台时无法监听其他应用的截图事件。这是Android系统的限制。",
+                            text = stringResource(R.string.settings_battery_optimization_warning),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                         )
@@ -723,7 +742,7 @@ private fun BatteryOptimizationCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("关闭电池优化")
+                    Text(stringResource(R.string.settings_disable_battery_optimization))
                 }
             }
         }
@@ -733,4 +752,70 @@ private fun BatteryOptimizationCard(
 private fun checkBatteryOptimizationStatus(context: android.content.Context): Boolean {
     val powerManager = context.getSystemService<PowerManager>()
     return powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: false
+}
+
+@Composable
+private fun LanguageSelector(
+    currentLanguage: String,
+    onLanguageChange: (String) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(AppDimensions.current.cardCornerRadius),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppDimensions.current.cardPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceMedium)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(AppDimensions.current.spaceSmall + AppDimensions.current.spaceExtraSmall),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                modifier = Modifier.size(AppDimensions.current.iconButtonSize + AppDimensions.current.spaceSmall)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(AppDimensions.current.iconSizeMedium)
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceExtraSmall)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_language_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = LocaleHelper.getLanguageDisplayName(currentLanguage),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            IconButton(
+                onClick = {
+                    val newLanguage = if (currentLanguage == "zh") "en" else "zh"
+                    onLanguageChange(newLanguage)
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Language,
+                    contentDescription = stringResource(R.string.settings_language_switch),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
 }

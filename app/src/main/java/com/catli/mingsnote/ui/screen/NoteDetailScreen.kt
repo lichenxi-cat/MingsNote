@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -35,6 +36,8 @@ import com.catli.mingsnote.ui.viewmodel.NoteDetailViewModel
 import com.catli.mingsnote.ui.component.ComposeRichEditor
 import com.catli.mingsnote.ui.component.SpanRichEditText
 import android.util.Log
+import com.catli.mingsnote.BuildConfig
+import com.catli.mingsnote.R
 import kotlinx.datetime.toJavaInstant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -44,6 +47,34 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
+
+private object NoteDetailConstants {
+    // 日志标签
+    const val TAG = "NoteDetail"
+
+    // 时间相关常量
+    const val AUTO_SAVE_DELAY_MS = 500L
+
+    // 透明度相关常量
+    const val TITLE_PLACEHOLDER_ALPHA = 0.5f
+    const val BACKGROUND_GRADIENT_ALPHA = 0.3f
+    const val REMINDER_TEXT_ALPHA = 0.8f
+    const val SCREENSHOT_CARD_ALPHA = 0.8f
+    const val PLACEHOLDER_TEXT_ALPHA = 0.7f
+    const val DELETE_BUTTON_ALPHA = 0.5f
+
+    // 文本长度限制
+    const val AUTO_TITLE_MAX_LENGTH = 30
+
+    // UI 尺寸常量
+    const val STICKY_NOTE_MIN_HEIGHT_DP = 400
+    const val IMAGE_DISPLAY_HEIGHT_DP = 200
+    const val ERROR_ICON_SIZE_DP = 48
+
+    // 阴影效果常量
+    const val SHADOW_BASE_ALPHA = 0.05f
+    const val SHADOW_ALPHA_DECREMENT = 0.01f
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,7 +103,7 @@ fun NoteDetailScreen(
 
     // 实时保存逻辑 - 内容变化去抖保存
     LaunchedEffect(title, content) {
-        kotlinx.coroutines.delay(500)
+        kotlinx.coroutines.delay(NoteDetailConstants.AUTO_SAVE_DELAY_MS)
         if (title != (note?.title ?: "") || content != (note?.content ?: "")) {
             viewModel.saveNote(title.ifBlank { null }, content)
         }
@@ -84,7 +115,9 @@ fun NoteDetailScreen(
     val pickImageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        Log.d("NoteDetail", "GetContent result uri=${uri}")
+        if (BuildConfig.DEBUG) {
+            Log.d(NoteDetailConstants.TAG, "GetContent result uri=${uri}")
+        }
         uri?.let {
             try {
                 context.contentResolver.takePersistableUriPermission(
@@ -98,7 +131,9 @@ fun NoteDetailScreen(
                 pendingInsertUri = it
             }
         } ?: run {
-            Log.d("NoteDetail", "GetContent cancelled or null uri")
+            if (BuildConfig.DEBUG) {
+                Log.d(NoteDetailConstants.TAG, "GetContent cancelled or null uri")
+            }
         }
     }
 
@@ -118,9 +153,9 @@ fun NoteDetailScreen(
                             decorationBox = { inner ->
                                 if (title.isBlank()) {
                                     Text(
-                                        text = "Untitled",
+                                        text = stringResource(R.string.note_detail_untitled),
                                         style = MaterialTheme.typography.titleLarge,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = NoteDetailConstants.TITLE_PLACEHOLDER_ALPHA)
                                     )
                                 }
                                 inner()
@@ -138,20 +173,20 @@ fun NoteDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.note_detail_back))
                     }
                 },
                 actions = {
-                    // Add image is available for new and existing notes
+                    // 新建和已有笔记都可以添加图片
                     IconButton(onClick = {
                         pickImageLauncher.launch(arrayOf("image/*"))
                     }) {
                         Icon(
                             Icons.Default.AddPhotoAlternate,
-                            contentDescription = "Add Image"
+                            contentDescription = stringResource(R.string.note_detail_add_image)
                         )
                     }
-                    // Delete: existing -> confirm and delete; new note -> discard and back
+                    // 删除：已有笔记确认删除，新笔记放弃返回
                     IconButton(onClick = {
                         if (note == null) {
                             onNavigateBack()
@@ -161,7 +196,7 @@ fun NoteDetailScreen(
                     }) {
                         Icon(
                             Icons.Default.Delete,
-                            contentDescription = "Delete",
+                            contentDescription = stringResource(R.string.note_detail_delete),
                             tint = MaterialTheme.colorScheme.error
                         )
                     }
@@ -180,7 +215,7 @@ fun NoteDetailScreen(
                     Brush.radialGradient(
                         colors = listOf(
                             MaterialTheme.colorScheme.background,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = NoteDetailConstants.BACKGROUND_GRADIENT_ALPHA)
                         ),
                         radius = 1000f
                     )
@@ -237,14 +272,14 @@ fun NoteDetailScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "Reminder Set",
+                                    stringResource(R.string.note_detail_reminder_set),
                                     fontWeight = FontWeight.Medium
                                 )
                                 note?.reminderTime?.let {
                                     Text(
                                         formatDateTime(it),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = NoteDetailConstants.REMINDER_TEXT_ALPHA)
                                     )
                                 }
                             }
@@ -257,7 +292,7 @@ fun NoteDetailScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
-                            containerColor = androidx.compose.ui.graphics.Color(0xFFF3E5F5).copy(alpha = 0.8f)
+                            containerColor = androidx.compose.ui.graphics.Color(0xFFF3E5F5).copy(alpha = NoteDetailConstants.SCREENSHOT_CARD_ALPHA)
                         ),
                         shape = RoundedCornerShape(AppDimensions.current.spaceSmall),
                         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
@@ -276,7 +311,7 @@ fun NoteDetailScreen(
                                 modifier = Modifier.size(AppDimensions.current.iconSizeSmall)
                             )
                             Text(
-                                "✨ Captured from screenshot",
+                                stringResource(R.string.note_detail_captured_from_screenshot),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = androidx.compose.ui.graphics.Color(0xFF4A148C),
                                 fontWeight = FontWeight.Medium
@@ -286,7 +321,7 @@ fun NoteDetailScreen(
                 }
             }
 
-            // Loading indicator
+            // 加载指示器
             if (isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center)
@@ -299,11 +334,11 @@ fun NoteDetailScreen(
     errorMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { viewModel.clearError() },
-            title = { Text("Error") },
+            title = { Text(stringResource(R.string.note_detail_error_title)) },
             text = { Text(message) },
             confirmButton = {
                 TextButton(onClick = { viewModel.clearError() }) {
-                    Text("OK")
+                    Text(stringResource(R.string.note_detail_error_ok))
                 }
             }
         )
@@ -313,8 +348,8 @@ fun NoteDetailScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete Note") },
-            text = { Text("Are you sure you want to delete this note? This action cannot be undone.") },
+            title = { Text(stringResource(R.string.note_detail_delete_note_title)) },
+            text = { Text(stringResource(R.string.note_detail_delete_note_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -322,12 +357,12 @@ fun NoteDetailScreen(
                         onNavigateBack()
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.note_detail_delete_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.note_detail_cancel))
                 }
             }
         )
@@ -347,12 +382,12 @@ fun NoteDetailScreen(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Text("Time Detected")
+                    Text(stringResource(R.string.note_detail_time_detected_title))
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("We detected time references in your note:")
+                    Text(stringResource(R.string.note_detail_time_detected_message))
                     detectedTimes.forEach { parsedTime ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -368,7 +403,7 @@ fun NoteDetailScreen(
                         }
                     }
                     Text(
-                        "A reminder will be set for the detected time.",
+                        stringResource(R.string.note_detail_reminder_will_be_set),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -376,7 +411,7 @@ fun NoteDetailScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissReminderDialog() }) {
-                    Text("OK")
+                    Text(stringResource(R.string.note_detail_error_ok))
                 }
             }
         )
@@ -398,7 +433,7 @@ private fun deriveTitle(content: String): String {
     // 取首行非空文字，去掉图片标记
     val noImages = content.replace(Regex("\\[\\[IMAGE:[^\\]]+\\]\\]"), "").trim()
     val firstLine = noImages.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
-    return firstLine.take(30)
+    return firstLine.take(NoteDetailConstants.AUTO_TITLE_MAX_LENGTH)
 }
 
 /**
@@ -419,14 +454,14 @@ private fun StickyNoteCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 400.dp)
+                    .defaultMinSize(minHeight = NoteDetailConstants.STICKY_NOTE_MIN_HEIGHT_DP.dp)
                     .offset(
                         x = (index * 2).dp,
                         y = (index * 3).dp
                     )
                     .clip(RoundedCornerShape(16.dp))
                     .background(
-                        androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.05f - index * 0.01f)
+                        androidx.compose.ui.graphics.Color.Black.copy(alpha = NoteDetailConstants.SHADOW_BASE_ALPHA - index * NoteDetailConstants.SHADOW_ALPHA_DECREMENT)
                     )
             )
         }
@@ -435,7 +470,7 @@ private fun StickyNoteCard(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 400.dp)
+                .defaultMinSize(minHeight = NoteDetailConstants.STICKY_NOTE_MIN_HEIGHT_DP.dp)
                 .shadow(
                     elevation = 8.dp,
                     shape = RoundedCornerShape(16.dp),
@@ -509,8 +544,8 @@ private fun RichContentEditor(
                 modifier = Modifier.fillMaxSize(),
                 placeholder = {
                     Text(
-                        text = "Write your note here...\n\n✨ Tip: Include time references like '明天下午3点' to set reminders automatically!",
-                        color = androidx.compose.ui.graphics.Color(0xFF8D6E63).copy(alpha = 0.7f),
+                        text = stringResource(R.string.note_detail_placeholder),
+                        color = androidx.compose.ui.graphics.Color(0xFF8D6E63).copy(alpha = NoteDetailConstants.PLACEHOLDER_TEXT_ALPHA),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 },
@@ -567,17 +602,17 @@ private fun ImageDisplay(
                             .crossfade(true)
                             .build()
                     ),
-                    contentDescription = "笔记图片",
+                    contentDescription = stringResource(R.string.note_detail_note_image),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp),
+                        .height(NoteDetailConstants.IMAGE_DISPLAY_HEIGHT_DP.dp),
                     contentScale = ContentScale.Crop
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp)
+                        .height(NoteDetailConstants.IMAGE_DISPLAY_HEIGHT_DP.dp)
                         .background(MaterialTheme.colorScheme.errorContainer),
                     contentAlignment = Alignment.Center
                 ) {
@@ -589,10 +624,10 @@ private fun ImageDisplay(
                             Icons.Default.BrokenImage,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(NoteDetailConstants.ERROR_ICON_SIZE_DP.dp)
                         )
                         Text(
-                            "图片已丢失",
+                            stringResource(R.string.note_detail_image_lost),
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -607,14 +642,14 @@ private fun ImageDisplay(
                     .align(Alignment.TopEnd)
                     .padding(8.dp)
                     .background(
-                        androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f),
+                        androidx.compose.ui.graphics.Color.Black.copy(alpha = NoteDetailConstants.DELETE_BUTTON_ALPHA),
                         CircleShape
                     )
                     .size(32.dp)
             ) {
                 Icon(
                     Icons.Default.Close,
-                    contentDescription = "删除图片",
+                    contentDescription = stringResource(R.string.note_detail_delete_image),
                     tint = androidx.compose.ui.graphics.Color.White,
                     modifier = Modifier.size(16.dp)
                 )
@@ -626,8 +661,8 @@ private fun ImageDisplay(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("删除图片") },
-            text = { Text("确定要删除这张图片吗？") },
+            title = { Text(stringResource(R.string.note_detail_delete_image_title)) },
+            text = { Text(stringResource(R.string.note_detail_delete_image_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -635,12 +670,12 @@ private fun ImageDisplay(
                         showDeleteDialog = false
                     }
                 ) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.note_detail_delete_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("取消")
+                    Text(stringResource(R.string.note_detail_cancel))
                 }
             }
         )

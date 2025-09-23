@@ -19,15 +19,15 @@ fun ComposeRichEditor(
         factory = { ctx: Context ->
             SpanRichEditText(ctx).apply {
                 setFromContent(content)
-                // Start at top; don't auto-focus to avoid jumping to end
+                // 从顶部开始，不自动聚焦以避免跳转到末尾
                 post {
                     setSelection(0)
                     scrollTo(0, 0)
                 }
-                // Match Compose text style (16sp) and disable extra font padding
+                // 匹配 Compose 文本样式 16sp 并禁用额外字体填充
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
                 includeFontPadding = false
-                // left align content, keep cursor on text baseline
+                // 左对齐内容，光标保持在文本基线上
                 gravity = android.view.Gravity.TOP or android.view.Gravity.START
                 textAlignment = android.view.View.TEXT_ALIGNMENT_TEXT_START
                 setHorizontallyScrolling(false)

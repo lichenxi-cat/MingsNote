@@ -5,9 +5,8 @@ import org.junit.Test
 import org.junit.Assert.*
 
 /**
- * Example local unit test, which will execute on the development machine (host).
- *
- * See [testing documentation](http://d.android.com/tools/testing).
+ * 单元测试示例
+ * TODO: 添加真正的单元测试，如 NoteRepository、TimeParserService 等的测试
  */
 class ExampleUnitTest {
     @Test

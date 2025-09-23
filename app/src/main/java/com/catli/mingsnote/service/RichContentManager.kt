@@ -3,6 +3,7 @@ package com.catli.mingsnote.service
 import android.content.ClipData
 import android.content.Context
 import android.util.Log
+import com.catli.mingsnote.BuildConfig
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
@@ -81,7 +82,9 @@ class RichContentManager @Inject constructor(
                                     contentBuilder.append("\n")
                                 }
                                 contentBuilder.append(createImagePlaceholder(imagePath))
-                                Log.d(TAG, "Added image to content: $imagePath")
+                                if (BuildConfig.DEBUG) {
+                                    Log.d(TAG, "Added image to content: $imagePath")
+                                }
                             }
                         }
                     }
@@ -92,7 +95,9 @@ class RichContentManager @Inject constructor(
         }
 
         val finalContent = contentBuilder.toString().trim()
-        Log.d(TAG, "Processed content: ${finalContent.take(100)}..., attachments: ${attachments.size}")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Processed content: ${finalContent.take(100)}..., attachments: ${attachments.size}")
+        }
 
         return Pair(finalContent, attachments)
     }

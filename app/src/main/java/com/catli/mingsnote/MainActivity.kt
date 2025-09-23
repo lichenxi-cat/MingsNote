@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import com.catli.mingsnote.base.BaseActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
@@ -33,6 +35,7 @@ import com.catli.mingsnote.data.repository.NoteRepository
 import com.catli.mingsnote.data.repository.SettingsRepository
 import com.catli.mingsnote.data.model.Note
 import android.util.Log
+import com.catli.mingsnote.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,12 +49,24 @@ import com.catli.mingsnote.ui.screen.NoteDetailScreen
 import com.catli.mingsnote.ui.screen.NoteListScreen
 import com.catli.mingsnote.ui.screen.SettingsScreen
 import com.catli.mingsnote.ui.theme.MingsNoteTheme
+import com.catli.mingsnote.ui.theme.AppDimensions
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import dagger.hilt.android.AndroidEntryPoint
 
+// 文件级常量 - 用于 Composable 函数
+private const val MAIN_APP_TAG = "MainActivity.MainApp"
+private const val CLIPBOARD_DIALOG_TAG = "MainActivity.ClipboardDialog"
+private const val PERMISSION_DIALOG_TAG = "MainActivity.PermissionDialog"
+
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : BaseActivity() {
+
+    companion object {
+        const val TAG = "MainActivity"
+        const val WINDOW_FOCUS_DELAY_MS = 500L
+    }
 
     @Inject
     lateinit var noteRepository: NoteRepository
@@ -61,6 +76,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var settingsRepository: SettingsRepository
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,46 +98,68 @@ class MainActivity : ComponentActivity() {
 
     private fun checkClipboardContent(): Pair<ClipData, Long>? {
         return try {
-            Log.d("MainActivity", "=== Checking clipboard content ===")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "=== Checking clipboard content ===")
+            }
 
-            // 检查窗口是否有焦点 (Android 10+ 剪贴板访问限制)
+            // 检查窗口是否有焦点，Android 10+ 剪贴板访问限制
             if (!hasWindowFocus()) {
-                Log.d("MainActivity", "❌ Window does not have focus, cannot access clipboard")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "[ERROR] Window does not have focus, cannot access clipboard")
+                }
                 return null
             }
 
             val clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            Log.d("MainActivity", "ClipboardManager obtained: $clipboardManager")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "ClipboardManager obtained: $clipboardManager")
+            }
 
             val clipData = clipboardManager.primaryClip
-            Log.d("MainActivity", "Primary clip: $clipData")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Primary clip: $clipData")
+            }
 
             if (clipData != null) {
-                Log.d("MainActivity", "ClipData is not null, itemCount: ${clipData.itemCount}")
-                Log.d("MainActivity", "ClipData description: ${clipData.description}")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "ClipData is not null, itemCount: ${clipData.itemCount}")
+                    Log.d(TAG, "ClipData description: ${clipData.description}")
+                }
 
                 if (clipData.itemCount > 0) {
-                    // 获取剪贴板时间戳 (API 26+ 肯定支持)
+                    // 获取剪贴板时间戳，API 26+ 肯定支持
                     val timestamp = clipData.description.timestamp
-                    Log.d("MainActivity", "Timestamp: $timestamp")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Timestamp: $timestamp")
+                    }
 
                     // 打印第一个项目的内容
                     val firstItem = clipData.getItemAt(0)
-                    Log.d("MainActivity", "First item: text=${firstItem?.text}, uri=${firstItem?.uri}")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "First item: text=${firstItem?.text}, uri=${firstItem?.uri}")
+                    }
 
-                    Log.d("MainActivity", "✅ Found clipboard with ${clipData.itemCount} items, timestamp: $timestamp")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "[SUCCESS] Found clipboard with ${clipData.itemCount} items, timestamp: $timestamp")
+                    }
                     return Pair(clipData, timestamp)
                 } else {
-                    Log.d("MainActivity", "❌ ClipData itemCount is 0")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "[ERROR] ClipData itemCount is 0")
+                    }
                 }
             } else {
-                Log.d("MainActivity", "❌ ClipData is null - this may be due to Android 10+ clipboard restrictions")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "[ERROR] ClipData is null - this may be due to Android 10+ clipboard restrictions")
+                }
             }
 
-            Log.d("MainActivity", "❌ No clipboard content found")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "[INFO] No clipboard content found")
+            }
             null
         } catch (e: Exception) {
-            Log.e("MainActivity", "❌ Failed to check clipboard", e)
+            Log.e(TAG, "[ERROR] Failed to check clipboard", e)
             null
         }
     }
@@ -134,9 +172,11 @@ class MainActivity : ComponentActivity() {
                 clipboardTimestamp = timestamp,
                 needsConfirmation = false
             )
-            Log.d("MainActivity", "Rich clipboard content processing started with timestamp: $timestamp")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Rich clipboard content processing started with timestamp: $timestamp")
+            }
         } catch (e: Exception) {
-            Log.e("MainActivity", "Failed to save clipboard content", e)
+            Log.e(TAG, "Failed to save clipboard content", e)
         }
     }
 }
@@ -172,11 +212,27 @@ fun MainApp(
     }
 
     val permissionsState = rememberMultiplePermissionsState(permissions)
+    var showPermissionRationale by remember { mutableStateOf(false) }
 
     // 权限请求
     LaunchedEffect(Unit) {
         if (!permissionsState.allPermissionsGranted) {
-            permissionsState.launchMultiplePermissionRequest()
+            // 检查是否需要显示权限说明
+            val shouldShowRationale = permissions.any { permission ->
+                when (permission) {
+                    Manifest.permission.POST_NOTIFICATIONS ->
+                        permissionsState.permissions.find { it.permission == permission }?.status == PermissionStatus.Denied(shouldShowRationale = true)
+                    Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_EXTERNAL_STORAGE ->
+                        permissionsState.permissions.find { it.permission == permission }?.status == PermissionStatus.Denied(shouldShowRationale = true)
+                    else -> false
+                }
+            }
+
+            if (shouldShowRationale) {
+                showPermissionRationale = true
+            } else {
+                permissionsState.launchMultiplePermissionRequest()
+            }
         }
     }
 
@@ -185,10 +241,14 @@ fun MainApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 // 应用切换到前台时，延迟一下再检查剪贴板，确保窗口获得焦点
-                Log.d("MainActivity", "App resumed, waiting for window focus before checking clipboard...")
+                if (BuildConfig.DEBUG) {
+                    Log.d(MAIN_APP_TAG, "App resumed, waiting for window focus before checking clipboard...")
+                }
                 kotlinx.coroutines.MainScope().launch {
-                    kotlinx.coroutines.delay(500) // 等待500ms确保窗口获得焦点
-                    Log.d("MainActivity", "Now checking clipboard after delay...")
+                    kotlinx.coroutines.delay(MainActivity.WINDOW_FOCUS_DELAY_MS) // 等待确保窗口获得焦点
+                    if (BuildConfig.DEBUG) {
+                        Log.d(MAIN_APP_TAG, "Now checking clipboard after delay...")
+                    }
                     val clipboardResult = onCheckClipboard()
                     if (clipboardResult != null) {
                         val (clipData, timestamp) = clipboardResult
@@ -199,13 +259,17 @@ fun MainApp(
                         val signature = currentContent ?: "uri:" + (clipData.getItemAt(0)?.uri?.toString() ?: "")
 
                         if (signature != lastCheckedClipboard && !showClipboardDialog) {
-                            Log.d("MainActivity", "New clipboard content detected with timestamp: $timestamp")
+                            if (BuildConfig.DEBUG) {
+                                Log.d(MAIN_APP_TAG, "New clipboard content detected with timestamp: $timestamp")
+                            }
                             clipboardData = clipData
                             clipboardTimestamp = timestamp
                             lastCheckedClipboard = signature
                             showClipboardDialog = true
                         } else {
-                            Log.d("MainActivity", "Clipboard content unchanged or dialog already showing")
+                            if (BuildConfig.DEBUG) {
+                                Log.d(MAIN_APP_TAG, "Clipboard content unchanged or dialog already showing")
+                            }
                         }
                     }
                 }
@@ -262,19 +326,36 @@ fun MainApp(
     }
 
     // 剪贴板确认对话框
-    if (showClipboardDialog && clipboardData != null && clipboardTimestamp != null) {
-        ClipboardConfirmDialog(
-            clipData = clipboardData!!,
-            onConfirm = {
-                onSaveClipboard(clipboardData!!, clipboardTimestamp!!)
-                showClipboardDialog = false
-            },
+    if (showClipboardDialog) {
+        val currentClipboardData = clipboardData
+        val currentClipboardTimestamp = clipboardTimestamp
+        if (currentClipboardData != null && currentClipboardTimestamp != null) {
+            ClipboardConfirmDialog(
+                clipData = currentClipboardData,
+                onConfirm = {
+                    onSaveClipboard(currentClipboardData, currentClipboardTimestamp)
+                    showClipboardDialog = false
+                },
             onDismiss = {
                 showClipboardDialog = false
             },
             onProcessed = {
                 // 无论保存还是取消，都标记当前剪贴板为已处理
-                markProcessed(clipboardTimestamp, lastCheckedClipboard)
+                markProcessed(currentClipboardTimestamp, lastCheckedClipboard)
+            }
+        )
+        }
+    }
+
+    // 权限说明对话框
+    if (showPermissionRationale) {
+        PermissionRationaleDialog(
+            onDismiss = {
+                showPermissionRationale = false
+            },
+            onConfirm = {
+                showPermissionRationale = false
+                permissionsState.launchMultiplePermissionRequest()
             }
         )
     }
@@ -287,6 +368,7 @@ fun ClipboardConfirmDialog(
     onDismiss: () -> Unit,
     onProcessed: () -> Unit
 ) {
+    val dimensions = AppDimensions.current
     val context = LocalContext.current
 
     // 分析剪贴板内容
@@ -313,16 +395,16 @@ fun ClipboardConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("发现剪贴板内容")
+            Text(stringResource(R.string.main_clipboard_detected))
         },
         text = {
             Column {
-                Text("是否将以下内容保存为笔记？")
-                Spacer(modifier = Modifier.height(8.dp))
+                Text(stringResource(R.string.main_save_clipboard_question))
+                Spacer(modifier = Modifier.height(dimensions.spaceSmall))
 
                 // 内容类型提示已移除，直接显示内容预览
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(dimensions.spaceSmall))
 
                 // 显示文字内容预览
                 if (textContent.isNotEmpty()) {
@@ -333,10 +415,10 @@ fun ClipboardConfirmDialog(
                         )
                     ) {
                         Text(
-                            text = if (textContent.length > 100) {
-                                textContent.take(100).toString() + "..."
+                            text = if (textContent.length > dimensions.clipboardPreviewTextLength) {
+                                textContent.take(dimensions.clipboardPreviewTextLength).toString() + "..."
                             } else textContent.toString(),
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(dimensions.cardPadding),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -350,13 +432,13 @@ fun ClipboardConfirmDialog(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(modifier = Modifier.padding(dimensions.cardPadding)) {
                             if (textContent.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(dimensions.spaceSmall))
                             }
 
                             // 显示图片缩略图网格
-                            val imagesToShow = imageUris.take(4) // 最多显示4张图片
+                            val imagesToShow = imageUris.take(dimensions.clipboardMaxPreviewImages) // 最多显示图片
 
                             if (imagesToShow.size == 1) {
                                 // 单张图片，显示大一些
@@ -367,18 +449,18 @@ fun ClipboardConfirmDialog(
                                             .crossfade(true)
                                             .build()
                                     ),
-                                    contentDescription = "剪贴板图片",
+                                    contentDescription = stringResource(R.string.main_clipboard_image),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(120.dp)
-                                        .clip(RoundedCornerShape(8.dp)),
+                                        .height(dimensions.clipboardSingleImageHeight)
+                                        .clip(RoundedCornerShape(dimensions.clipboardImageCornerRadius)),
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
                                 // 多张图片，显示网格
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(dimensions.clipboardImageSpacing)
                                 ) {
                                     imagesToShow.forEach { uri ->
                                         Image(
@@ -388,19 +470,19 @@ fun ClipboardConfirmDialog(
                                                     .crossfade(true)
                                                     .build()
                                             ),
-                                            contentDescription = "剪贴板图片",
+                                            contentDescription = stringResource(R.string.main_clipboard_image),
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(80.dp)
-                                                .clip(RoundedCornerShape(4.dp)),
+                                                .height(dimensions.clipboardGridImageHeight)
+                                                .clip(RoundedCornerShape(dimensions.clipboardGridImageCornerRadius)),
                                             contentScale = ContentScale.Crop
                                         )
                                     }
                                 }
-                                if (imageUris.size > 4) {
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                if (imageUris.size > dimensions.clipboardMaxPreviewImages) {
+                                    Spacer(modifier = Modifier.height(dimensions.clipboardImageSpacing))
                                     Text(
-                                        text = "还有 ${imageUris.size - 4} 张图片...",
+                                        text = stringResource(R.string.main_more_images, imageUris.size - dimensions.clipboardMaxPreviewImages),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -417,7 +499,7 @@ fun ClipboardConfirmDialog(
                 // 标记已处理（保存）
                 onProcessed()
             }) {
-                Text("保存")
+                Text(stringResource(R.string.main_save))
             }
         },
         dismissButton = {
@@ -426,7 +508,29 @@ fun ClipboardConfirmDialog(
                 // 标记已处理（取消也视为已处理，避免重复弹）
                 onProcessed()
             }) {
-                Text("取消")
+                Text(stringResource(R.string.main_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+fun PermissionRationaleDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.permission_required_title)) },
+        text = { Text(stringResource(R.string.permission_required_message)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.permission_ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.permission_cancel))
             }
         }
     )

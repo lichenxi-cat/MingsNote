@@ -9,14 +9,14 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import com.catli.mingsnote.BuildConfig
 import com.catli.mingsnote.MainActivity
 import com.catli.mingsnote.R
 import com.catli.mingsnote.data.model.Note
 import com.catli.mingsnote.data.repository.NoteRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import javax.inject.Inject
@@ -28,7 +28,7 @@ import javax.inject.Singleton
 data class TriggerInfo(
     val content: String,
     val hasImage: Boolean = false,
-    val source: String, // "screenshot" or "clipboard"
+    val source: String, // 来源："screenshot", "clipboard"
     val needsConfirmation: Boolean = false,
     val packageName: String? = null
 )
@@ -43,7 +43,6 @@ class ContentCaptureHandler @Inject constructor(
     private val timeParserService: TimeParserService,
     private val richContentManager: RichContentManager
 ) {
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     init {
@@ -54,14 +53,20 @@ class ContentCaptureHandler @Inject constructor(
      * 处理捕获到的内容
      */
     fun handleCapturedContent(triggerInfo: TriggerInfo) {
-        Log.d(TAG, "Handling captured content from ${triggerInfo.source}: ${triggerInfo.content}")
-        Log.d(TAG, "Needs confirmation: ${triggerInfo.needsConfirmation}")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Handling captured content from ${triggerInfo.source}: ${triggerInfo.content}")
+            Log.d(TAG, "Needs confirmation: ${triggerInfo.needsConfirmation}")
+        }
 
         if (triggerInfo.needsConfirmation) {
-            Log.d(TAG, "Showing confirmation notification")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Showing confirmation notification")
+            }
             showConfirmationNotification(triggerInfo)
         } else {
-            Log.d(TAG, "Saving note directly")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Saving note directly")
+            }
             saveNote(triggerInfo)
         }
     }
@@ -70,13 +75,17 @@ class ContentCaptureHandler @Inject constructor(
      * 保存笔记
      */
     fun saveNote(triggerInfo: TriggerInfo) {
-        Log.d(TAG, "=== Starting saveNote process ===")
-        Log.d(TAG, "Content: ${triggerInfo.content}")
-        Log.d(TAG, "Source: ${triggerInfo.source}")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "=== Starting saveNote process ===")
+            Log.d(TAG, "Content: ${triggerInfo.content}")
+            Log.d(TAG, "Source: ${triggerInfo.source}")
+        }
 
-        scope.launch {
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
             try {
-                Log.d(TAG, "Creating note object...")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Creating note object...")
+                }
                 val extractedText = if (triggerInfo.source == "screenshot") triggerInfo.content else null
 
                 val note = Note(
@@ -89,27 +98,43 @@ class ContentCaptureHandler @Inject constructor(
                 )
 
                 // 检测时间并设置提醒
-                Log.d(TAG, "Parsing time references...")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Parsing time references...")
+                }
                 val detectedTimes = timeParserService.parseTimeReferences(triggerInfo.content)
-                Log.d(TAG, "Found ${detectedTimes.size} time references")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Found ${detectedTimes.size} time references")
+                }
 
                 if (detectedTimes.isNotEmpty()) {
                     val reminderTime = detectedTimes.first().instant
-                    Log.d(TAG, "Setting reminder for: $reminderTime")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Setting reminder for: $reminderTime")
+                    }
                     val updatedNote = note.copy(
                         hasReminder = true,
                         reminderTime = reminderTime
                     )
-                    Log.d(TAG, "Inserting note with reminder to repository...")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Inserting note with reminder to repository...")
+                    }
                     noteRepository.insertNote(updatedNote)
-                    Log.d(TAG, "Note with reminder inserted successfully")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Note with reminder inserted successfully")
+                    }
                 } else {
-                    Log.d(TAG, "Inserting note without reminder to repository...")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Inserting note without reminder to repository...")
+                    }
                     noteRepository.insertNote(note)
-                    Log.d(TAG, "Note inserted successfully")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Note inserted successfully")
+                    }
                 }
 
-                Log.d(TAG, "Note saved successfully from ${triggerInfo.source}")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Note saved successfully from ${triggerInfo.source}")
+                }
 
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save note from ${triggerInfo.source}", e)
@@ -122,9 +147,11 @@ class ContentCaptureHandler @Inject constructor(
      * 处理剪贴板富内容（支持文字和图片混排）
      */
     fun handleClipboardRichContent(clipData: ClipData, clipboardTimestamp: Long? = null, needsConfirmation: Boolean = false) {
-        Log.d(TAG, "=== Processing rich clipboard content ===")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "=== Processing rich clipboard content ===")
+        }
 
-        scope.launch {
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
             try {
                 // 检查是否已经处理过这个剪贴板内容
                 if (clipboardTimestamp != null) {
@@ -132,7 +159,9 @@ class ContentCaptureHandler @Inject constructor(
                     val currentTimestamp = kotlinx.datetime.Instant.fromEpochMilliseconds(clipboardTimestamp)
 
                     if (latestTimestamp != null && currentTimestamp <= latestTimestamp) {
-                        Log.d(TAG, "⏭️ Clipboard content already processed (timestamp: $currentTimestamp <= $latestTimestamp)")
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "⏭️ Clipboard content already processed (timestamp: $currentTimestamp <= $latestTimestamp)")
+                        }
                         return@launch
                     }
                 }
@@ -141,7 +170,9 @@ class ContentCaptureHandler @Inject constructor(
                 val (content, attachments) = richContentManager.processClipboardContent(clipData)
 
                 if (content.isNotEmpty() || attachments.isNotEmpty()) {
-                    Log.d(TAG, "Rich content processed: text=${content.take(50)}..., images=${attachments.size}")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Rich content processed: text=${content.take(PREVIEW_TEXT_LENGTH)}..., images=${attachments.size}")
+                    }
 
                     // 创建带附件信息的笔记
                     val extractedText = null // 剪贴板内容不需要提取文字
@@ -163,13 +194,19 @@ class ContentCaptureHandler @Inject constructor(
                     )
 
                     // 检测时间并设置提醒
-                    Log.d(TAG, "Parsing time references...")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Parsing time references...")
+                    }
                     val detectedTimes = timeParserService.parseTimeReferences(content)
-                    Log.d(TAG, "Found ${detectedTimes.size} time references")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Found ${detectedTimes.size} time references")
+                    }
 
                     val finalNote = if (detectedTimes.isNotEmpty()) {
                         val reminderTime = detectedTimes.first().instant
-                        Log.d(TAG, "Setting reminder for: $reminderTime")
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "Setting reminder for: $reminderTime")
+                        }
                         note.copy(
                             hasReminder = true,
                             reminderTime = reminderTime
@@ -178,12 +215,18 @@ class ContentCaptureHandler @Inject constructor(
                         note
                     }
 
-                    Log.d(TAG, "Inserting rich note to repository...")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Inserting rich note to repository...")
+                    }
                     noteRepository.insertNote(finalNote)
-                    Log.d(TAG, "Rich note saved successfully from clipboard")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Rich note saved successfully from clipboard")
+                    }
 
                 } else {
-                    Log.d(TAG, "No suitable content found in clipboard")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "No suitable content found in clipboard")
+                    }
                 }
 
             } catch (e: Exception) {
@@ -197,17 +240,21 @@ class ContentCaptureHandler @Inject constructor(
      * 显示确认通知
      */
     private fun showConfirmationNotification(triggerInfo: TriggerInfo) {
-        Log.d(TAG, "=== Creating confirmation notification ===")
-        Log.d(TAG, "Checking notification permission...")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "=== Creating confirmation notification ===")
+            Log.d(TAG, "Checking notification permission...")
+        }
 
         // 检查通知权限
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                Log.e(TAG, "❌ POST_NOTIFICATIONS permission not granted!")
+                Log.e(TAG, "[ERROR] POST_NOTIFICATIONS permission not granted!")
                 return
             } else {
-                Log.d(TAG, "✅ POST_NOTIFICATIONS permission granted")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "[SUCCESS] POST_NOTIFICATIONS permission granted")
+                }
             }
         }
         // 使用时间戳作为通知ID确保唯一性
@@ -241,8 +288,8 @@ class ContentCaptureHandler @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val preview = if (triggerInfo.content.length > 50) {
-            triggerInfo.content.take(50) + "..."
+        val preview = if (triggerInfo.content.length > PREVIEW_TEXT_LENGTH) {
+            triggerInfo.content.take(PREVIEW_TEXT_LENGTH) + "..."
         } else {
             triggerInfo.content
         }
@@ -253,7 +300,9 @@ class ContentCaptureHandler @Inject constructor(
             else -> R.string.save_screenshot_to_note
         }
 
-        Log.d(TAG, "Building notification...")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Building notification...")
+        }
         val notification = NotificationCompat.Builder(context, CONFIRMATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(titleRes))
@@ -277,9 +326,13 @@ class ContentCaptureHandler @Inject constructor(
             }
             .build()
 
-        Log.d(TAG, "Posting notification with ID: $notificationId")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Posting notification with ID: $notificationId")
+        }
         notificationManager.notify(notificationId, notification)
-        Log.d(TAG, "✅ Notification posted successfully")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "[SUCCESS] Notification posted successfully")
+        }
 
         // 验证通知是否真的发送了
         val activeNotifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -287,7 +340,9 @@ class ContentCaptureHandler @Inject constructor(
         } else {
             -1
         }
-        Log.d(TAG, "Active notifications count: $activeNotifications")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Active notifications count: $activeNotifications")
+        }
     }
 
 
@@ -343,5 +398,8 @@ class ContentCaptureHandler @Inject constructor(
         private const val TAG = "ContentCaptureHandler"
         private const val CONFIRMATION_CHANNEL_ID = "capture_confirmation"
         private const val ERROR_CHANNEL_ID = "errors"
+
+        // 文本预览相关常量
+        private const val PREVIEW_TEXT_LENGTH = 50
     }
 }

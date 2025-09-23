@@ -5,6 +5,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.catli.mingsnote.BuildConfig
+import com.catli.mingsnote.utils.LocaleHelper
+import com.catli.mingsnote.constants.PreferencesConstants
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -15,6 +18,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
     lateinit var contentCaptureHandler: ContentCaptureHandler
 
     override fun onReceive(context: Context, intent: Intent) {
+        // 应用语言设置到 context
+        val prefs = context.getSharedPreferences(PreferencesConstants.PREFS_NAME, Context.MODE_PRIVATE)
+        val languageCode = prefs.getString(PreferencesConstants.KEY_LANGUAGE_CODE, PreferencesConstants.DEFAULT_LANGUAGE)
+            ?: PreferencesConstants.DEFAULT_LANGUAGE
+        val localizedContext = LocaleHelper.wrap(context, languageCode)
+
         when (intent.action) {
             "ACTION_SAVE_NOTE" -> {
                 val content = intent.getStringExtra("trigger_content") ?: return
@@ -23,33 +32,39 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 val packageName = intent.getStringExtra("trigger_package")
                 val notificationId = intent.getIntExtra("notification_id", -1)
 
-                Log.d(TAG, "User confirmed saving note from $source")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "User confirmed saving note from $source")
+                }
 
                 val triggerInfo = TriggerInfo(
                     content = content,
                     hasImage = hasImage,
                     source = source,
-                    needsConfirmation = false, // Already confirmed
+                    needsConfirmation = false, // 已经确认
                     packageName = packageName
                 )
 
                 contentCaptureHandler.saveNote(triggerInfo)
 
-                // Dismiss the confirmation notification
+                // 取消确认通知
                 if (notificationId != -1) {
-                    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    val notificationManager = localizedContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                     notificationManager.cancel(notificationId)
-                    Log.d(TAG, "Dismissed confirmation notification with ID: $notificationId")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Dismissed confirmation notification with ID: $notificationId")
+                    }
                 }
             }
 
             "ACTION_DISMISS" -> {
                 val notificationId = intent.getIntExtra("notification_id", -1)
                 if (notificationId != -1) {
-                    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    val notificationManager = localizedContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                     notificationManager.cancel(notificationId)
                 }
-                Log.d(TAG, "User dismissed confirmation notification")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "User dismissed confirmation notification")
+                }
             }
         }
     }

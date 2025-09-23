@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.catli.mingsnote.data.model.Note
 import com.catli.mingsnote.ui.theme.AppDimensions
 import com.catli.mingsnote.ui.viewmodel.NoteListViewModel
+import com.catli.mingsnote.R
 import kotlinx.datetime.toJavaInstant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -43,7 +45,7 @@ fun NoteListScreen(
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        text = "Ming's Note",
+                        text = stringResource(R.string.note_list_title),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -52,7 +54,7 @@ fun NoteListScreen(
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(
                             imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
+                            contentDescription = stringResource(R.string.note_list_settings),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -71,10 +73,10 @@ fun NoteListScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Add Note"
+                    contentDescription = stringResource(R.string.note_list_add_note)
                 )
                 Spacer(modifier = Modifier.width(AppDimensions.current.spaceSmall))
-                Text("New Note")
+                Text(stringResource(R.string.note_list_new_note))
             }
         }
     ) { paddingValues ->
@@ -140,12 +142,12 @@ private fun SearchBar(
         onValueChange = onQueryChange,
         modifier = modifier,
         placeholder = {
-            Text("Search notes...")
+            Text(stringResource(R.string.note_list_search_placeholder))
         },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Default.Search,
-                contentDescription = "Search",
+                contentDescription = stringResource(R.string.note_list_search),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
@@ -158,7 +160,7 @@ private fun SearchBar(
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
                         imageVector = Icons.Default.Clear,
-                        contentDescription = "Clear"
+                        contentDescription = stringResource(R.string.note_list_clear)
                     )
                 }
             }
@@ -236,7 +238,7 @@ private fun NoteCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = stringResource(R.string.note_list_delete),
                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                         modifier = Modifier.size(AppDimensions.current.iconSizeMedium)
                     )
@@ -284,7 +286,7 @@ private fun NoteCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Notifications,
-                                contentDescription = "Has Reminder",
+                                contentDescription = stringResource(R.string.note_list_has_reminder),
                                 tint = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier
                                     .padding(AppDimensions.current.spaceSmall)
@@ -301,7 +303,7 @@ private fun NoteCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PhotoCamera,
-                                contentDescription = "From Screenshot",
+                                contentDescription = stringResource(R.string.note_list_from_screenshot),
                                 tint = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier
                                     .padding(AppDimensions.current.spaceSmall)
@@ -317,8 +319,8 @@ private fun NoteCard(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete Note") },
-            text = { Text("Are you sure you want to delete this note?") },
+            title = { Text(stringResource(R.string.note_list_delete_note_title)) },
+            text = { Text(stringResource(R.string.note_list_delete_note_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -326,12 +328,12 @@ private fun NoteCard(
                         showDeleteDialog = false
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.note_list_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.note_detail_cancel))
                 }
             }
         )
@@ -355,7 +357,7 @@ private fun EmptyState() {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
             )
             Text(
-                text = "No notes yet",
+                text = stringResource(R.string.note_list_empty_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
             )
