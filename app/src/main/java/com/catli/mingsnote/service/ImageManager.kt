@@ -2,11 +2,15 @@ package com.catli.mingsnote.service
 
 import android.content.ClipData
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Process
 import android.util.Log
 import com.catli.mingsnote.BuildConfig
+import com.catli.mingsnote.utils.BitmapDecoder
 import kotlinx.datetime.Clock
 import java.io.File
 import java.io.FileOutputStream
@@ -34,6 +38,7 @@ class ImageManager @Inject constructor(
         private const val TAG = "ImageManager"
         private const val MAX_IMAGE_SIZE = 1920 // 最大图片尺寸
         private const val JPEG_QUALITY = 85 // JPEG压缩质量
+        private const val MAX_FILE_SIZE = 50 * 1024 * 1024 // 50MB文件大小限制
     }
 
     /**
@@ -57,19 +62,62 @@ class ImageManager @Inject constructor(
     }
 
     /**
-     * 从URI保存图片
+     * 从URI保存图片 - 增强安全检查
      */
     fun saveImageFromUri(uri: Uri, prefix: String = "image"): String? {
         return try {
+            // 检查URI权限
+            val permissions = context.checkUriPermission(
+                uri,
+                Process.myPid(),
+                Process.myUid(),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+            if (permissions != PackageManager.PERMISSION_GRANTED) {
+                Log.w(TAG, "No permission to read URI: $uri")
+                return null
+            }
+
+            // 验证MIME类型
+            val mimeType = context.contentResolver.getType(uri)
+            if (mimeType?.startsWith("image/") != true) {
+                Log.w(TAG, "URI is not an image: $uri (mimeType: $mimeType)")
+                return null
+            }
+
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                // 检查文件大小
+                val availableBytes = try {
+                    inputStream.available()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Cannot determine file size for URI: $uri")
+                    0
+                }
+
+                if (availableBytes > MAX_FILE_SIZE) {
+                    Log.w(TAG, "File too large: $availableBytes bytes (max: $MAX_FILE_SIZE)")
+                    return null
+                }
+
                 val bitmap = BitmapFactory.decodeStream(inputStream)
                 if (bitmap != null) {
-                    saveImageBitmap(bitmap, prefix)
+                    // 验证图片尺寸合理性
+                    if (bitmap.width > 0 && bitmap.height > 0 &&
+                        bitmap.width <= 10000 && bitmap.height <= 10000) {
+                        saveImageBitmap(bitmap, prefix)
+                    } else {
+                        Log.w(TAG, "Invalid bitmap dimensions: ${bitmap.width}x${bitmap.height}")
+                        bitmap.recycle()
+                        null
+                    }
                 } else {
                     Log.w(TAG, "Failed to decode image from URI: $uri")
                     null
                 }
             }
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Security exception reading URI: $uri", e)
+            null
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save image from URI: $uri", e)
             null
@@ -129,21 +177,22 @@ class ImageManager @Inject constructor(
     }
 
     /**
-     * 加载图片文件
+     * 加载图片文件 - 使用统一的内存安全解码策略
      */
     fun loadImage(imagePath: String): Bitmap? {
-        return try {
-            val file = File(imagePath)
-            if (file.exists()) {
-                BitmapFactory.decodeFile(imagePath)
-            } else {
-                Log.w(TAG, "Image file not found: $imagePath")
-                null
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to load image: $imagePath", e)
-            null
+        if (imagePath.isEmpty()) {
+            Log.w(TAG, "Empty image path provided")
+            return null
         }
+
+        val file = File(imagePath)
+        if (!file.exists()) {
+            Log.w(TAG, "Image file not found: $imagePath")
+            return null
+        }
+
+        // 使用统一的内存安全解码器
+        return BitmapDecoder.decodeFile(file, MAX_IMAGE_SIZE)
     }
 
     /**

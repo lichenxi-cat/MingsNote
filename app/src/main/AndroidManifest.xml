@@ -28,7 +28,8 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.MingsNote">
+            android:theme="@style/Theme.MingsNote"
+            android:windowSoftInputMode="adjustNothing">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -61,14 +62,15 @@
                 android:resource="@xml/select_to_speak_config" />
         </service>
 
-        <!-- 剪贴板监控服务 -->
-        <service
-            android:name=".service.ClipboardMonitorService"
-            android:exported="false" />
 
         <!-- 通知操作接收器 -->
         <receiver
             android:name=".service.NotificationActionReceiver"
+            android:exported="false" />
+
+        <!-- 提醒到点广播接收器 -->
+        <receiver
+            android:name=".service.ReminderReceiver"
             android:exported="false" />
     </application>
 

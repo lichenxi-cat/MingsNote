@@ -10,7 +10,7 @@ object PreferencesConstants {
 
     // 语言设置
     const val KEY_LANGUAGE_CODE = "language_code"
-    const val DEFAULT_LANGUAGE = "zh"
+    const val DEFAULT_LANGUAGE = LanguageConstants.DEFAULT_LANGUAGE
 
     // 触发器设置
     const val KEY_SCREENSHOT_TRIGGER_ENABLED = "screenshot_trigger_enabled"
@@ -19,10 +19,14 @@ object PreferencesConstants {
     // 确认设置
     const val KEY_ASK_BEFORE_SAVING = "ask_before_saving"
 
+    // 智能提醒设置
+    const val KEY_SMART_REMINDERS_ENABLED = "smart_reminders_enabled"
+
     // 默认值
     const val DEFAULT_SCREENSHOT_TRIGGER = true
     const val DEFAULT_CLIPBOARD_TRIGGER = false
     const val DEFAULT_ASK_BEFORE_SAVING = true
+    const val DEFAULT_SMART_REMINDERS = true
 
     // 剪贴板处理相关
     const val KEY_LAST_CLIPBOARD_TS = "last_clipboard_ts"

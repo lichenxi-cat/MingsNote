@@ -1,6 +1,7 @@
 package com.catli.mingsnote.base
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import com.catli.mingsnote.utils.LocaleHelper
@@ -10,16 +11,14 @@ import com.catli.mingsnote.constants.PreferencesConstants
  * Base AccessibilityService that handles language configuration
  * 无障碍服务基类，处理语言配置
  */
+@SuppressLint("AccessibilityPolicy")
 abstract class BaseAccessibilityService : AccessibilityService() {
 
     /**
      * 重写 attachBaseContext 以应用语言设置
      */
     override fun attachBaseContext(newBase: Context) {
-        val prefs = newBase.getSharedPreferences(PreferencesConstants.PREFS_NAME, Context.MODE_PRIVATE)
-        val languageCode = prefs.getString(PreferencesConstants.KEY_LANGUAGE_CODE, PreferencesConstants.DEFAULT_LANGUAGE)
-            ?: PreferencesConstants.DEFAULT_LANGUAGE
-        super.attachBaseContext(LocaleHelper.wrap(newBase, languageCode))
+        super.attachBaseContext(LocaleHelper.wrapWithSavedLanguage(newBase))
     }
 
     /**

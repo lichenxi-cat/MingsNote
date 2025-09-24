@@ -41,6 +41,7 @@ class SettingsRepository @Inject constructor(
             isScreenshotTriggerEnabled = sharedPreferences.getBoolean(PreferencesConstants.KEY_SCREENSHOT_TRIGGER_ENABLED, PreferencesConstants.DEFAULT_SCREENSHOT_TRIGGER),
             isClipboardTriggerEnabled = sharedPreferences.getBoolean(PreferencesConstants.KEY_CLIPBOARD_TRIGGER_ENABLED, PreferencesConstants.DEFAULT_CLIPBOARD_TRIGGER),
             isConfirmationEnabled = sharedPreferences.getBoolean(PreferencesConstants.KEY_ASK_BEFORE_SAVING, PreferencesConstants.DEFAULT_ASK_BEFORE_SAVING),
+            isSmartRemindersEnabled = sharedPreferences.getBoolean(PreferencesConstants.KEY_SMART_REMINDERS_ENABLED, PreferencesConstants.DEFAULT_SMART_REMINDERS),
             languageCode = sharedPreferences.getString(PreferencesConstants.KEY_LANGUAGE_CODE, PreferencesConstants.DEFAULT_LANGUAGE) ?: PreferencesConstants.DEFAULT_LANGUAGE
         )
     }
@@ -50,6 +51,7 @@ class SettingsRepository @Inject constructor(
             putBoolean(PreferencesConstants.KEY_SCREENSHOT_TRIGGER_ENABLED, settings.isScreenshotTriggerEnabled)
             putBoolean(PreferencesConstants.KEY_CLIPBOARD_TRIGGER_ENABLED, settings.isClipboardTriggerEnabled)
             putBoolean(PreferencesConstants.KEY_ASK_BEFORE_SAVING, settings.isConfirmationEnabled)
+            putBoolean(PreferencesConstants.KEY_SMART_REMINDERS_ENABLED, settings.isSmartRemindersEnabled)
             putString(PreferencesConstants.KEY_LANGUAGE_CODE, settings.languageCode)
             apply()
         }
@@ -70,5 +72,9 @@ class SettingsRepository @Inject constructor(
 
     fun updateLanguage(languageCode: String) {
         updateSettings(_settings.value.copy(languageCode = languageCode))
+    }
+
+    fun updateSmartReminders(enabled: Boolean) {
+        updateSettings(_settings.value.copy(isSmartRemindersEnabled = enabled))
     }
 }

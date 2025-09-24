@@ -16,9 +16,11 @@ import com.catli.mingsnote.MainActivity
 import com.catli.mingsnote.R
 import com.catli.mingsnote.data.model.Note
 import com.catli.mingsnote.data.repository.NoteRepository
+import com.catli.mingsnote.data.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,6 +42,7 @@ data class TriggerInfo(
 class ContentCaptureHandler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val noteRepository: NoteRepository,
+    private val settingsRepository: SettingsRepository,
     private val timeParserService: TimeParserService,
     private val richContentManager: RichContentManager
 ) {
@@ -97,39 +100,12 @@ class ContentCaptureHandler @Inject constructor(
                     reminderTime = null
                 )
 
-                // 检测时间并设置提醒
-                if (BuildConfig.DEBUG) {
-                    Log.d(TAG, "Parsing time references...")
-                }
-                val detectedTimes = timeParserService.parseTimeReferences(triggerInfo.content)
-                if (BuildConfig.DEBUG) {
-                    Log.d(TAG, "Found ${detectedTimes.size} time references")
-                }
-
-                if (detectedTimes.isNotEmpty()) {
-                    val reminderTime = detectedTimes.first().instant
-                    if (BuildConfig.DEBUG) {
-                        Log.d(TAG, "Setting reminder for: $reminderTime")
-                    }
-                    val updatedNote = note.copy(
-                        hasReminder = true,
-                        reminderTime = reminderTime
-                    )
-                    if (BuildConfig.DEBUG) {
-                        Log.d(TAG, "Inserting note with reminder to repository...")
-                    }
-                    noteRepository.insertNote(updatedNote)
-                    if (BuildConfig.DEBUG) {
-                        Log.d(TAG, "Note with reminder inserted successfully")
-                    }
-                } else {
-                    if (BuildConfig.DEBUG) {
-                        Log.d(TAG, "Inserting note without reminder to repository...")
-                    }
+                if (triggerInfo.source == "screenshot") {
+                    // 截图触发：不检测时间，直接保存
                     noteRepository.insertNote(note)
-                    if (BuildConfig.DEBUG) {
-                        Log.d(TAG, "Note inserted successfully")
-                    }
+                } else {
+                    // 其他来源（如剪贴板）：直接保存，不检测时间
+                    noteRepository.insertNote(note)
                 }
 
                 if (BuildConfig.DEBUG) {
@@ -193,32 +169,11 @@ class ContentCaptureHandler @Inject constructor(
                         sourceTimestamp = sourceTimestamp
                     )
 
-                    // 检测时间并设置提醒
-                    if (BuildConfig.DEBUG) {
-                        Log.d(TAG, "Parsing time references...")
-                    }
-                    val detectedTimes = timeParserService.parseTimeReferences(content)
-                    if (BuildConfig.DEBUG) {
-                        Log.d(TAG, "Found ${detectedTimes.size} time references")
-                    }
-
-                    val finalNote = if (detectedTimes.isNotEmpty()) {
-                        val reminderTime = detectedTimes.first().instant
-                        if (BuildConfig.DEBUG) {
-                            Log.d(TAG, "Setting reminder for: $reminderTime")
-                        }
-                        note.copy(
-                            hasReminder = true,
-                            reminderTime = reminderTime
-                        )
-                    } else {
-                        note
-                    }
-
+                    // 剪贴板触发：直接保存，不检测时间
                     if (BuildConfig.DEBUG) {
                         Log.d(TAG, "Inserting rich note to repository...")
                     }
-                    noteRepository.insertNote(finalNote)
+                    noteRepository.insertNote(note)
                     if (BuildConfig.DEBUG) {
                         Log.d(TAG, "Rich note saved successfully from clipboard")
                     }
@@ -276,14 +231,14 @@ class ContentCaptureHandler @Inject constructor(
 
         val yesPendingIntent = PendingIntent.getBroadcast(
             context,
-            0,
+            notificationId * 10 + 0,
             yesIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val noPendingIntent = PendingIntent.getBroadcast(
             context,
-            1,
+            notificationId * 10 + 1,
             noIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -345,6 +300,71 @@ class ContentCaptureHandler @Inject constructor(
         }
     }
 
+    /**
+     * 针对已保存的内容，提示用户是否设置提醒（用于剪贴板等场景的二次确认）
+     */
+    private fun showReminderDecisionNotification(
+        noteId: Long,
+        reminderAt: Instant,
+        title: String?,
+        contentPreview: String
+    ) {
+        val notificationId = (noteId xor reminderAt.epochSeconds).toInt()
+
+        val yesIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = "ACTION_SET_REMINDER"
+            putExtra("note_id", noteId)
+            putExtra("reminder_at", reminderAt.toEpochMilliseconds())
+            putExtra("title", title)
+            putExtra("content_preview", contentPreview)
+            putExtra("notification_id", notificationId)
+        }
+        val noIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = "ACTION_REMINDER_DECISION_DISMISS"
+            putExtra("notification_id", notificationId)
+        }
+
+        val yesPending = PendingIntent.getBroadcast(
+            context, 2000 + notificationId, yesIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val noPending = PendingIntent.getBroadcast(
+            context, 3000 + notificationId, noIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CONFIRMATION_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.note_detail_time_detected_title))
+            .setContentText(contentPreview)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(contentPreview))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .addAction(R.drawable.ic_notification, context.getString(R.string.note_detail_set_reminder), yesPending)
+            .addAction(R.drawable.ic_notification, context.getString(R.string.note_detail_skip_reminder), noPending)
+            .build()
+
+        notificationManager.notify(notificationId, notification)
+    }
+
+    /**
+     * 为指定笔记设置提醒并调度
+     */
+    fun setReminderOnNote(noteId: Long, reminderAt: Instant, title: String?, contentPreview: String) {
+        // 检查智能提醒功能是否启用
+        if (!settingsRepository.settings.value.isSmartRemindersEnabled) {
+            return
+        }
+
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            val existing = noteRepository.getNoteById(noteId)
+            if (existing != null) {
+                val updated = existing.copy(hasReminder = true, reminderTime = reminderAt, updatedAt = Clock.System.now())
+                noteRepository.updateNote(updated)
+                ReminderScheduler.schedule(context, noteId, reminderAt, title, contentPreview)
+            }
+        }
+    }
 
     /**
      * 显示错误通知

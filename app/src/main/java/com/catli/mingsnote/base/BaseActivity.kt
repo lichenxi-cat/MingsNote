@@ -16,8 +16,6 @@ abstract class BaseActivity : ComponentActivity() {
      * 这确保了所有继承自 BaseActivity 的活动都会自动应用正确的语言
      */
     override fun attachBaseContext(newBase: Context) {
-        val prefs = newBase.getSharedPreferences(PreferencesConstants.PREFS_NAME, Context.MODE_PRIVATE)
-        val languageCode = prefs.getString(PreferencesConstants.KEY_LANGUAGE_CODE, PreferencesConstants.DEFAULT_LANGUAGE) ?: PreferencesConstants.DEFAULT_LANGUAGE
-        super.attachBaseContext(LocaleHelper.wrap(newBase, languageCode))
+        super.attachBaseContext(LocaleHelper.wrapWithSavedLanguage(newBase))
     }
 }

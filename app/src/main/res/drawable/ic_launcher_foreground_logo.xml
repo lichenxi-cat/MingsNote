@@ -2,7 +2,7 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Scale and center the logo for adaptive icon -->
     <item
-        android:drawable="@drawable/mingsnote_logo"
+        android:drawable="@drawable/mingsnote_logo_rmbg"
         android:gravity="center"
         android:width="72dp"
         android:height="72dp" />

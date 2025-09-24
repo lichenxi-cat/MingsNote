@@ -11,32 +11,39 @@ import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.catli.mingsnote.ui.theme.AppDimensions
+import com.catli.mingsnote.ui.theme.AppIcons
+import com.catli.mingsnote.ui.component.AppScaffold
+import com.catli.mingsnote.ui.component.AppTopBar
+import com.catli.mingsnote.ui.component.LanguageDropdown
 import com.catli.mingsnote.ui.viewmodel.SettingsViewModel
 import com.catli.mingsnote.utils.LocaleHelper
 import com.catli.mingsnote.utils.AppRestartHelper
+import com.catli.mingsnote.constants.LanguageConstants
 import com.catli.mingsnote.R
 import kotlinx.coroutines.delay
 
@@ -50,6 +57,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
     val accessibilityManager = context.getSystemService<AccessibilityManager>()
 
     val settings by viewModel.settings.collectAsState()
@@ -62,14 +70,20 @@ fun SettingsScreen(
         mutableStateOf(checkBatteryOptimizationStatus(context))
     }
 
-    // 定时检查状态（静默检查）
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(3000) // 每3秒检查一次
-            val currentStatus = checkAccessibilityServiceEnabled(accessibilityManager)
-            if (currentStatus != isAccessibilityEnabled) {
-                isAccessibilityEnabled = currentStatus
+    // 监听无障碍服务状态变化（事件驱动，避免轮询）
+    DisposableEffect(accessibilityManager) {
+        val listener = AccessibilityManager.AccessibilityStateChangeListener { _ ->
+            // 无障碍服务状态变化时，检查我们的伪装服务状态
+            val newStatus = checkAccessibilityServiceEnabled(accessibilityManager)
+            if (newStatus != isAccessibilityEnabled) {
+                isAccessibilityEnabled = newStatus
             }
+        }
+
+        accessibilityManager?.addAccessibilityStateChangeListener(listener)
+
+        onDispose {
+            accessibilityManager?.removeAccessibilityStateChangeListener(listener)
         }
     }
 
@@ -97,9 +111,9 @@ fun SettingsScreen(
         }
     }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = {
                     Text(
                         text = stringResource(R.string.settings_title),
@@ -109,14 +123,11 @@ fun SettingsScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
+                            imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(R.string.note_detail_back)
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                }
             )
         }
     ) { paddingValues ->
@@ -136,6 +147,11 @@ fun SettingsScreen(
                 }
             )
 
+            // 如果服务未启用，显示帮助指导（紧跟在服务状态后面）
+            if (!isAccessibilityEnabled) {
+                HelpCard()
+            }
+
             // Battery Optimization Card
             BatteryOptimizationCard(
                 isOptimizationDisabled = isBatteryOptimizationDisabled,
@@ -147,24 +163,40 @@ fun SettingsScreen(
                 }
             )
 
-            // 如果服务未启用，显示帮助指导
-            if (!isAccessibilityEnabled) {
-                HelpCard()
-            }
-
             // Features Section
             SectionHeader(title = stringResource(R.string.settings_capture_triggers))
 
             ToggleFeatureCard(
-                icon = Icons.Default.PhotoCamera,
+                icon = AppIcons.PhotoCamera,
                 title = stringResource(R.string.settings_screenshot_trigger),
                 description = stringResource(R.string.settings_screenshot_trigger_desc),
                 enabled = settings.isScreenshotTriggerEnabled,
-                onToggle = viewModel::updateScreenshotTrigger
+                onToggle = viewModel::updateScreenshotTrigger,
+                isInteractable = isAccessibilityEnabled && isBatteryOptimizationDisabled,
+                disabledMessage = when {
+                    !isAccessibilityEnabled && !isBatteryOptimizationDisabled ->
+                        stringResource(R.string.settings_screenshot_trigger_disabled_both)
+                    !isAccessibilityEnabled ->
+                        stringResource(R.string.settings_screenshot_trigger_disabled_accessibility)
+                    !isBatteryOptimizationDisabled ->
+                        stringResource(R.string.settings_screenshot_trigger_disabled_battery)
+                    else -> null
+                }
             )
 
+            // 截图触发的子选项：保存前询问
+            if (settings.isScreenshotTriggerEnabled && isAccessibilityEnabled && isBatteryOptimizationDisabled) {
+                SubToggleFeatureCard(
+                    icon = AppIcons.QuestionMark,
+                    title = stringResource(R.string.settings_ask_before_saving),
+                    description = stringResource(R.string.settings_ask_before_saving_desc),
+                    enabled = settings.isConfirmationEnabled,
+                    onToggle = viewModel::updateConfirmation
+                )
+            }
+
             ToggleFeatureCard(
-                icon = Icons.Default.ContentPaste,
+                icon = AppIcons.ContentPaste,
                 title = stringResource(R.string.settings_clipboard_trigger),
                 description = stringResource(R.string.settings_clipboard_trigger_desc),
                 enabled = settings.isClipboardTriggerEnabled,
@@ -172,43 +204,31 @@ fun SettingsScreen(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            SectionHeader(title = stringResource(R.string.settings_confirmation))
-
-            ToggleFeatureCard(
-                icon = Icons.Default.QuestionMark,
-                title = stringResource(R.string.settings_ask_before_saving),
-                description = stringResource(R.string.settings_ask_before_saving_desc),
-                enabled = settings.isConfirmationEnabled,
-                onToggle = viewModel::updateConfirmation
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
             SectionHeader(title = stringResource(R.string.settings_language))
 
-            LanguageSelector(
+            LanguageDropdown(
                 currentLanguage = settings.languageCode,
                 onLanguageChange = { languageCode ->
-                    viewModel.updateLanguage(languageCode)
-                    // 优雅地重启应用以应用新语言，避免状态丢失
-                    AppRestartHelper.softRestart(context)
+                    // 确保设置保存完成后再重启，避免数据丢失
+                    coroutineScope.launch {
+                        viewModel.updateLanguage(languageCode)
+                        // 等待设置保存完成
+                        delay(LanguageConstants.LANGUAGE_SWITCH_DELAY_MS)
+                        // 优雅地重启应用以应用新语言
+                        AppRestartHelper.softRestart(context)
+                    }
                 }
             )
 
             Spacer(modifier = Modifier.height(8.dp))
             SectionHeader(title = stringResource(R.string.settings_features))
 
-            FeatureCard(
-                icon = Icons.Default.TextFields,
-                title = stringResource(R.string.settings_smart_text_capture),
-                description = stringResource(R.string.settings_smart_text_capture_desc),
-                enabled = true
-            )
-
-            FeatureCard(
-                icon = Icons.Default.Notifications,
+            ToggleFeatureCard(
+                icon = AppIcons.Notifications,
                 title = stringResource(R.string.settings_smart_reminders),
                 description = stringResource(R.string.settings_smart_reminders_desc),
-                enabled = true
+                enabled = settings.isSmartRemindersEnabled,
+                onToggle = viewModel::updateSmartReminders
             )
 
             // About Section
@@ -244,7 +264,7 @@ private fun ServiceStatusCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Icon(
-                imageVector = if (isEnabled) Icons.Default.CheckCircle else Icons.Default.Warning,
+                imageVector = if (isEnabled) AppIcons.CheckCircle else AppIcons.Warning,
                 contentDescription = null,
                 modifier = Modifier.size(48.dp),
                 tint = if (isEnabled) {
@@ -261,7 +281,8 @@ private fun ServiceStatusCard(
                     stringResource(R.string.settings_service_disabled)
                 },
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
             )
 
             Text(
@@ -290,7 +311,7 @@ private fun ServiceStatusCard(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Settings,
+                        imageVector = AppIcons.Settings,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
@@ -367,7 +388,7 @@ private fun FeatureCard(
 
             if (enabled) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = AppIcons.Check,
                     contentDescription = stringResource(R.string.settings_enabled),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)
@@ -378,7 +399,7 @@ private fun FeatureCard(
 }
 
 @Composable
-private fun ToggleFeatureCard(
+private fun SubToggleFeatureCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     description: String,
@@ -386,10 +407,12 @@ private fun ToggleFeatureCard(
     onToggle: (Boolean) -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 32.dp), // 缩进显示为子选项
         shape = RoundedCornerShape(AppDimensions.current.cardCornerRadius),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         )
     ) {
         Row(
@@ -421,7 +444,8 @@ private fun ToggleFeatureCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = description,
@@ -438,6 +462,127 @@ private fun ToggleFeatureCard(
                     checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
                 )
             )
+        }
+    }
+}
+
+@Composable
+private fun ToggleFeatureCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    isInteractable: Boolean = true,
+    disabledMessage: String? = null
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(AppDimensions.current.cardCornerRadius),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isInteractable) {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+            }
+        )
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(AppDimensions.current.cardPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceMedium)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(AppDimensions.current.spaceSmall + AppDimensions.current.spaceExtraSmall),
+                    color = if (isInteractable) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+                    },
+                    modifier = Modifier.size(AppDimensions.current.iconButtonSize + AppDimensions.current.spaceSmall)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (isInteractable) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                            },
+                            modifier = Modifier.size(AppDimensions.current.iconSizeMedium)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceExtraSmall)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isInteractable) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        }
+                    )
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isInteractable) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        }
+                    )
+                }
+
+                Switch(
+                    checked = enabled && isInteractable,
+                    onCheckedChange = { newValue ->
+                        if (isInteractable) {
+                            onToggle(newValue)
+                        }
+                    },
+                    enabled = isInteractable,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.primary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                )
+            }
+
+            // 显示禁用状态的提示信息
+            if (!isInteractable && disabledMessage != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = AppDimensions.current.cardPadding,
+                            vertical = AppDimensions.current.spaceSmall
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceSmall)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(AppDimensions.current.iconSizeSmall)
+                    )
+                    Text(
+                        text = disabledMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+            }
         }
     }
 }
@@ -462,7 +607,7 @@ private fun HelpCard() {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.HelpOutline,
+                    imageVector = AppIcons.Help,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(24.dp)
@@ -570,7 +715,7 @@ private fun AboutCard() {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Info,
+                    imageVector = AppIcons.Info,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -659,7 +804,7 @@ private fun BatteryOptimizationCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = if (isOptimizationDisabled) Icons.Default.BatteryAlert else Icons.Default.Warning,
+                    imageVector = if (isOptimizationDisabled) AppIcons.BatteryAlert else AppIcons.Warning,
                     contentDescription = null,
                     tint = if (isOptimizationDisabled) {
                         MaterialTheme.colorScheme.primary
@@ -688,7 +833,7 @@ private fun BatteryOptimizationCard(
 
                 if (isOptimizationDisabled) {
                     Icon(
-                        imageVector = Icons.Default.CheckCircle,
+                        imageVector = AppIcons.CheckCircle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
@@ -737,7 +882,7 @@ private fun BatteryOptimizationCard(
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Settings,
+                        imageVector = AppIcons.Settings,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -754,68 +899,3 @@ private fun checkBatteryOptimizationStatus(context: android.content.Context): Bo
     return powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: false
 }
 
-@Composable
-private fun LanguageSelector(
-    currentLanguage: String,
-    onLanguageChange: (String) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(AppDimensions.current.cardCornerRadius),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppDimensions.current.cardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceMedium)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(AppDimensions.current.spaceSmall + AppDimensions.current.spaceExtraSmall),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                modifier = Modifier.size(AppDimensions.current.iconButtonSize + AppDimensions.current.spaceSmall)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Language,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(AppDimensions.current.iconSizeMedium)
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceExtraSmall)
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_language_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = LocaleHelper.getLanguageDisplayName(currentLanguage),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            IconButton(
-                onClick = {
-                    val newLanguage = if (currentLanguage == "zh") "en" else "zh"
-                    onLanguageChange(newLanguage)
-                }
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Language,
-                    contentDescription = stringResource(R.string.settings_language_switch),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    }
-}

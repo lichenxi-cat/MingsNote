@@ -89,7 +89,8 @@ class MainActivity : BaseActivity() {
                     onCheckClipboard = { checkClipboardContent() },
                     onSaveClipboard = { clipData, timestamp -> saveClipboardAsNote(clipData, timestamp) },
                     getLastProcessed = { settingsRepository.getLastClipboardTimestamp() to (settingsRepository.getLastClipboardSignature() ?: "") },
-                    markProcessed = { ts, sig -> settingsRepository.markClipboardProcessed(ts, sig) }
+                    markProcessed = { ts, sig -> settingsRepository.markClipboardProcessed(ts, sig) },
+                    isClipboardTriggerEnabled = { settingsRepository.settings.value.isClipboardTriggerEnabled }
                 )
             }
         }
@@ -187,7 +188,8 @@ fun MainApp(
     onCheckClipboard: () -> Pair<ClipData, Long>?,
     onSaveClipboard: (ClipData, Long) -> Unit,
     getLastProcessed: () -> Pair<Long, String>,
-    markProcessed: (Long?, String?) -> Unit
+    markProcessed: (Long?, String?) -> Unit,
+    isClipboardTriggerEnabled: () -> Boolean
 ) {
     val navController = rememberNavController()
     var showClipboardDialog by remember { mutableStateOf(false) }
@@ -246,6 +248,15 @@ fun MainApp(
                 }
                 kotlinx.coroutines.MainScope().launch {
                     kotlinx.coroutines.delay(MainActivity.WINDOW_FOCUS_DELAY_MS) // 等待确保窗口获得焦点
+
+                    // 检查剪贴板触发功能是否启用
+                    if (!isClipboardTriggerEnabled()) {
+                        if (BuildConfig.DEBUG) {
+                            Log.d(MAIN_APP_TAG, "Clipboard trigger is disabled, skipping clipboard check")
+                        }
+                        return@launch
+                    }
+
                     if (BuildConfig.DEBUG) {
                         Log.d(MAIN_APP_TAG, "Now checking clipboard after delay...")
                     }

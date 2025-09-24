@@ -66,6 +66,36 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     Log.d(TAG, "User dismissed confirmation notification")
                 }
             }
+
+            "ACTION_SET_REMINDER" -> {
+                val noteId = intent.getLongExtra("note_id", -1L)
+                val whenMs = intent.getLongExtra("reminder_at", -1L)
+                val title = intent.getStringExtra("title")
+                val preview = intent.getStringExtra("content_preview") ?: ""
+                val notificationId = intent.getIntExtra("notification_id", -1)
+                if (noteId != -1L && whenMs > 0) {
+                    contentCaptureHandler.setReminderOnNote(
+                        noteId = noteId,
+                        reminderAt = kotlinx.datetime.Instant.fromEpochMilliseconds(whenMs),
+                        title = title,
+                        contentPreview = preview
+                    )
+                }
+                if (notificationId != -1) {
+                    val nm = localizedContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.cancel(notificationId)
+                }
+                if (BuildConfig.DEBUG) Log.d(TAG, "User accepted reminder for note=$noteId")
+            }
+
+            "ACTION_REMINDER_DECISION_DISMISS" -> {
+                val notificationId = intent.getIntExtra("notification_id", -1)
+                if (notificationId != -1) {
+                    val nm = localizedContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.cancel(notificationId)
+                }
+                if (BuildConfig.DEBUG) Log.d(TAG, "User declined reminder after clipboard save")
+            }
         }
     }
 

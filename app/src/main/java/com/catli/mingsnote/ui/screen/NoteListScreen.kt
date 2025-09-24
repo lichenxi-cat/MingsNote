@@ -8,8 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,13 +15,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.catli.mingsnote.data.model.Note
 import com.catli.mingsnote.ui.theme.AppDimensions
+import com.catli.mingsnote.ui.theme.AppIcons
 import com.catli.mingsnote.ui.viewmodel.NoteListViewModel
+import com.catli.mingsnote.ui.component.AppScaffold
+import com.catli.mingsnote.ui.component.AppTopBar
 import com.catli.mingsnote.R
 import kotlinx.datetime.toJavaInstant
 import java.time.ZoneId
@@ -40,28 +44,48 @@ fun NoteListScreen(
     val notes by viewModel.notes.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
 
-    Scaffold(
+    AppScaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            AppTopBar(
                 title = {
-                    Text(
-                        text = stringResource(R.string.note_list_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    val iconSize = run {
+                        val textStyle = MaterialTheme.typography.headlineMedium
+                        val density = LocalDensity.current
+                        with(density) { (textStyle.fontSize.toPx() * 1.0f).toDp() }
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .offset(x = 24.dp) // 向右偏移补偿右侧按钮宽度
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.mingsnote_logo_rmbg),
+                                contentDescription = null,
+                                modifier = Modifier.size(iconSize)
+                            )
+                            Text(
+                                text = stringResource(R.string.note_list_title),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 },
                 actions = {
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(
-                            imageVector = Icons.Default.Settings,
+                            imageVector = AppIcons.Settings,
                             contentDescription = stringResource(R.string.note_list_settings),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                centered = true
             )
         },
         floatingActionButton = {
@@ -72,7 +96,7 @@ fun NoteListScreen(
                 modifier = Modifier.padding(AppDimensions.current.screenPadding)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Add,
+                    imageVector = AppIcons.Add,
                     contentDescription = stringResource(R.string.note_list_add_note)
                 )
                 Spacer(modifier = Modifier.width(AppDimensions.current.spaceSmall))
@@ -146,7 +170,7 @@ private fun SearchBar(
         },
         leadingIcon = {
             Icon(
-                imageVector = Icons.Default.Search,
+                imageVector = AppIcons.Search,
                 contentDescription = stringResource(R.string.note_list_search),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -159,7 +183,7 @@ private fun SearchBar(
             ) {
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
-                        imageVector = Icons.Default.Clear,
+                        imageVector = AppIcons.Clear,
                         contentDescription = stringResource(R.string.note_list_clear)
                     )
                 }
@@ -237,7 +261,7 @@ private fun NoteCard(
                         .padding(AppDimensions.current.spaceExtraSmall)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Delete,
+                        imageVector = AppIcons.Delete,
                         contentDescription = stringResource(R.string.note_list_delete),
                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                         modifier = Modifier.size(AppDimensions.current.iconSizeMedium)
@@ -285,7 +309,7 @@ private fun NoteCard(
                             color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Notifications,
+                                imageVector = AppIcons.Notifications,
                                 contentDescription = stringResource(R.string.note_list_has_reminder),
                                 tint = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier
@@ -302,7 +326,7 @@ private fun NoteCard(
                             color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.PhotoCamera,
+                                imageVector = AppIcons.PhotoCamera,
                                 contentDescription = stringResource(R.string.note_list_from_screenshot),
                                 tint = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier
@@ -351,7 +375,7 @@ private fun EmptyState() {
             verticalArrangement = Arrangement.spacedBy(AppDimensions.current.spaceMedium)
         ) {
             Icon(
-                imageVector = Icons.Default.StickyNote2,
+                imageVector = AppIcons.StickyNote,
                 contentDescription = null,
                 modifier = Modifier.size(AppDimensions.current.iconSizeLarge * 2.5f),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)

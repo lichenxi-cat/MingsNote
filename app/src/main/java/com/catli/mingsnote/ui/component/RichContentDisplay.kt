@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import android.util.Log
 import com.catli.mingsnote.service.ImageManager
 import com.catli.mingsnote.service.RichContentManager
 import com.catli.mingsnote.R
@@ -136,6 +137,23 @@ private fun ImageComponent(
             error = context.getString(R.string.rich_content_image_load_error, e.message ?: "Unknown error")
         } finally {
             isLoading = false
+        }
+    }
+
+    // 生命周期管理：确保 bitmap 资源被正确清理
+    DisposableEffect(imagePath) {
+        onDispose {
+            bitmap?.let { bmp ->
+                if (!bmp.isRecycled) {
+                    try {
+                        bmp.recycle()
+                        Log.d("RichContentDisplay", "Bitmap recycled for path: $imagePath")
+                    } catch (e: Exception) {
+                        Log.w("RichContentDisplay", "Failed to recycle bitmap for path: $imagePath", e)
+                    }
+                }
+            }
+            bitmap = null
         }
     }
 

@@ -1,0 +1,135 @@
+<resources>
+    <string name="app_name">小明筆記</string>
+    <string name="accessibility_service_description">小明筆記可以在您截圖時自動捕獲當前輸入框中的文字內容，幫助您快速保存重要信息。</string>
+    <string name="select_to_speak_service_description">小明筆記輔助服務 - 一個系統級無障礙服務，專門用於支援小明筆記的文字捕獲功能。當某些應用程式限制第三方無障礙服務時，此服務可作為備用方案。</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">設定</string>
+    <string name="capture_triggers_section">捕獲觸發器</string>
+    <string name="screenshot_trigger_title">截圖觸發</string>
+    <string name="screenshot_trigger_desc">截圖時捕獲輸入框中的文字</string>
+    <string name="clipboard_trigger_title">剪貼簿觸發</string>
+    <string name="clipboard_trigger_desc">複製內容到剪貼簿時儲存文字</string>
+    <string name="confirmation_section">確認選項</string>
+    <string name="ask_before_saving_title">儲存前詢問</string>
+    <string name="ask_before_saving_desc">截圖後詢問是否儲存捕獲的文字</string>
+
+    <!-- Language Settings -->
+    <string name="settings_language">語言設定</string>
+    <string name="settings_language_title">應用程式語言</string>
+    <string name="settings_language_switch">切換語言</string>
+
+    <!-- Notifications -->
+    <string name="screenshot_content_saved">📸 截圖內容已儲存到筆記</string>
+    <string name="clipboard_content_saved">📋 剪貼簿內容已儲存到筆記</string>
+    <string name="content_saved">✅ 內容已儲存到筆記</string>
+    <string name="save_screenshot_to_note">儲存截圖內容到筆記？</string>
+    <string name="save_clipboard_to_note">儲存剪貼簿內容到筆記？</string>
+    <string name="notification_yes">是</string>
+    <string name="notification_no">否</string>
+
+    <!-- Error messages -->
+    <string name="failed_to_save_note">儲存筆記失敗：%1$s</string>
+    <string name="mingsnote_error">小明筆記錯誤</string>
+
+    <!-- Note Detail Screen -->
+    <string name="note_detail_untitled">無標題</string>
+    <string name="note_detail_back">返回</string>
+    <string name="note_detail_add_image">新增圖片</string>
+    <string name="note_detail_delete">刪除</string>
+    <string name="note_detail_placeholder">在這裡寫您的筆記…\n\n提示：包含時間引用如\'明天下午3點\'可自動設定提醒！</string>
+    <string name="note_detail_captured_from_screenshot">從截圖捕獲</string>
+    <string name="note_detail_error_title">錯誤</string>
+    <string name="note_detail_error_ok">確定</string>
+    <string name="note_detail_delete_note_title">刪除筆記</string>
+    <string name="note_detail_delete_note_message">確定要刪除這條筆記嗎？此操作不可撤銷。</string>
+    <string name="note_detail_delete_confirm">刪除</string>
+    <string name="note_detail_cancel">取消</string>
+    <string name="note_detail_time_detected_title">檢測到時間</string>
+    <string name="note_detail_time_detected_message">我們在您的筆記中檢測到時間引用：</string>
+    <string name="note_detail_reminder_will_be_set">將為檢測到的時間設定提醒。</string>
+    <string name="note_detail_reminder_set">已設定提醒</string>
+    <string name="note_detail_image_lost">圖片已遺失</string>
+    <string name="note_detail_delete_image">刪除圖片</string>
+    <string name="note_detail_delete_image_title">刪除圖片</string>
+    <string name="note_detail_delete_image_message">確定要刪除這張圖片嗎？</string>
+    <string name="note_detail_note_image">筆記圖片</string>
+    <string name="note_detail_set_reminder">設定提醒</string>
+    <string name="note_detail_skip_reminder">不需要提醒</string>
+
+    <!-- Note List Screen -->
+    <string name="note_list_title">小明筆記</string>
+    <string name="note_list_settings">設定</string>
+    <string name="note_list_add_note">新增筆記</string>
+    <string name="note_list_new_note">新筆記</string>
+    <string name="note_list_search_placeholder">搜尋筆記…</string>
+    <string name="note_list_search">搜尋</string>
+    <string name="note_list_clear">清除</string>
+    <string name="note_list_delete">刪除</string>
+    <string name="note_list_delete_note_title">刪除筆記</string>
+    <string name="note_list_delete_note_message">確定要刪除這條筆記嗎？</string>
+    <string name="note_list_has_reminder">有提醒</string>
+    <string name="note_list_from_screenshot">來自截圖</string>
+    <string name="note_list_empty_title">還沒有筆記</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_service_enabled">無障礙服務已啟用</string>
+    <string name="settings_service_disabled">無障礙服務未啟用</string>
+    <string name="settings_accessibility_enabled">無障礙服務已啟用，支援截圖時自動捕獲輸入框文字</string>
+    <string name="settings_accessibility_disabled">需要啟用無障礙服務才能支援截圖時自動捕獲當前輸入框中的文字內容</string>
+    <string name="settings_enable_description">啟用後，應用程式可以在您截圖時自動捕獲輸入框中的文字內容</string>
+    <string name="settings_enable_service">啟用服務</string>
+    <string name="settings_capture_triggers">觸發機制</string>
+    <string name="settings_screenshot_trigger">截圖觸發</string>
+    <string name="settings_screenshot_trigger_desc">當您截圖時捕獲輸入框文字</string>
+    <string name="settings_screenshot_trigger_disabled_accessibility">需要先啟用無障礙服務才能使用此功能</string>
+    <string name="settings_screenshot_trigger_disabled_battery">需要先關閉電池優化才能使用此功能</string>
+    <string name="settings_screenshot_trigger_disabled_both">需要啟用無障礙服務並關閉電池優化才能使用此功能</string>
+    <string name="settings_clipboard_trigger">剪貼簿觸發</string>
+    <string name="settings_clipboard_trigger_desc">開啟小明筆記時儲存剪貼簿內容</string>
+    <string name="settings_confirmation">確認方式</string>
+    <string name="settings_ask_before_saving">儲存前詢問</string>
+    <string name="settings_ask_before_saving_desc">截圖後詢問是否儲存捕獲的文字</string>
+    <string name="settings_features">功能特性</string>
+    <string name="settings_smart_text_capture">智慧文字捕獲</string>
+    <string name="settings_smart_text_capture_desc">直接從任意應用程式的輸入框中讀取文字</string>
+    <string name="settings_smart_reminders">智慧提醒</string>
+    <string name="settings_smart_reminders_desc">自動識別筆記中的時間並設定提醒（如「明天下午3點開會」）</string>
+    <string name="settings_enabled">已啟用</string>
+    <string name="settings_about">關於</string>
+    <string name="settings_help_title">如何啟用無障礙服務</string>
+    <string name="settings_help_step1">點擊上方「啟用服務」按鈕，跳轉到系統設定</string>
+    <string name="settings_help_step2">在無障礙功能列表中找到「小明筆記」</string>
+    <string name="settings_help_step3">點擊進入，然後打開「使用 小明筆記」開關</string>
+    <string name="settings_help_step4">在彈出的對話框中點擊「確定」確認授權</string>
+    <string name="settings_tip_title">小提示</string>
+    <string name="settings_tip_description">啟用後，每次截圖時應用程式會自動捕獲當前螢幕輸入框中的文字，無需手動操作</string>
+    <string name="settings_version">版本 1.0.0</string>
+    <string name="settings_description">一款便捷筆記應用程式，能夠自動從輸入框捕獲文字、儲存剪貼簿內容、支援富媒體，並從筆記中的時間引用創建智慧提醒。</string>
+    <string name="settings_battery_optimization_disabled">電池優化已關閉</string>
+    <string name="settings_battery_optimization_needed">需要關閉電池優化</string>
+    <string name="settings_battery_optimization_enabled_desc">應用程式已加入電池優化白名單，可以在背景正常檢測截圖</string>
+    <string name="settings_battery_optimization_disabled_desc">為了確保截圖檢測功能正常工作，需要將應用程式加入電池優化白名單</string>
+    <string name="settings_battery_optimization_important">重要說明</string>
+    <string name="settings_battery_optimization_warning">如果不關閉電池優化，應用程式在背景時無法檢測截圖事件。這是Android系統的限制。</string>
+    <string name="settings_disable_battery_optimization">關閉電池優化</string>
+
+    <!-- MainActivity -->
+    <string name="main_clipboard_detected">發現剪貼簿內容</string>
+    <string name="main_save_clipboard_question">是否將以下內容儲存為筆記？</string>
+    <string name="main_save">儲存</string>
+    <string name="main_cancel">取消</string>
+    <string name="main_clipboard_image">剪貼簿圖片</string>
+    <string name="main_more_images">還有 %d 張圖片…</string>
+
+    <!-- Rich Content Display -->
+    <string name="rich_content_image_load_failed">圖片載入失敗</string>
+    <string name="rich_content_image_load_error">圖片載入出錯：%1$s</string>
+    <string name="rich_content_inserted_image">插入的圖片</string>
+
+    <!-- Permission Dialog -->
+    <string name="permission_required_title">需要權限存取</string>
+    <string name="permission_required_message">為了正常使用應用程式功能，需要以下權限：\n• 通知權限：用於顯示筆記儲存確認通知\n• 存儲權限：用於儲存和存取圖片檔案\n\n請點擊\"確定\"後在系統設定中授予權限。</string>
+    <string name="permission_ok">確定</string>
+    <string name="permission_cancel">取消</string>
+</resources>

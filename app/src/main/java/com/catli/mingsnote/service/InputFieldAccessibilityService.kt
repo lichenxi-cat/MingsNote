@@ -5,6 +5,7 @@ import com.catli.mingsnote.base.BaseAccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +21,18 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.*
+
+/**
+ * 安全的AccessibilityNodeInfo使用扩展函数，确保正确回收内存
+ */
+inline fun <T> AccessibilityNodeInfo?.use(block: (AccessibilityNodeInfo?) -> T): T {
+    return try {
+        block(this)
+    } finally {
+        @Suppress("DEPRECATION")
+        this?.recycle()
+    }
+}
 
 /**
  * 简化的辅助功能服务
@@ -48,16 +61,6 @@ open class InputFieldAccessibilityService : BaseAccessibilityService() {
     private val screenshotFileObservers: MutableList<FileObserver> = mutableListOf()
     private var lastScreenshotTime = 0L
 
-    companion object {
-        private const val TAG = "InputFieldService"
-
-        // 时间相关常量
-        private const val SCREENSHOT_TRIGGER_COOLDOWN_MS = 1000L
-        private const val UI_STABILIZATION_DELAY_MS = 500L
-
-        // 文本长度阈值
-        private const val MIN_TEXT_LENGTH = 1
-    }
 
     override fun onCreate() {
         super.onCreate()
@@ -99,12 +102,12 @@ open class InputFieldAccessibilityService : BaseAccessibilityService() {
      */
     private fun checkBasicPermissions() {
         try {
-            val rootNode = rootInActiveWindow
-            if (rootNode != null) {
-                Log.i(TAG, "[OK] Accessibility permissions granted")
-                rootNode.recycle()
-            } else {
-                Log.w(TAG, "[WARNING] No accessibility node available")
+            rootInActiveWindow.use { rootNode ->
+                if (rootNode != null) {
+                    Log.i(TAG, "[OK] Accessibility permissions granted")
+                } else {
+                    Log.w(TAG, "[WARNING] No accessibility node available")
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "[ERROR] Accessibility permission check failed", e)
@@ -157,19 +160,51 @@ open class InputFieldAccessibilityService : BaseAccessibilityService() {
     }
 
     /**
-     * 设置文件观察者
+     * 设置文件观察者 - 简化版本兼容性处理
      */
     private fun setupFileObserver(path: String) {
-        val fileObserver = object : FileObserver(path, FileObserver.CREATE or FileObserver.MOVED_TO or FileObserver.CLOSE_WRITE) {
-            override fun onEvent(event: Int, fileName: String?) {
-                if (fileName != null) {
-                    handleFileEvent(event, fileName, path)
-                }
+        val fileObserver = createFileObserver(path) { event, fileName ->
+            if (fileName != null && isWatchedEvent(event)) {
+                handleFileEvent(event, fileName, path)
             }
         }
 
         fileObserver.startWatching()
         screenshotFileObservers.add(fileObserver)
+    }
+
+    /**
+     * 创建FileObserver实例，自动处理API版本兼容性
+     */
+    private fun createFileObserver(path: String, onEvent: (Int, String?) -> Unit): FileObserver {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            object : FileObserver(File(path)) {
+                override fun onEvent(event: Int, fileName: String?) = onEvent(event, fileName)
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            object : FileObserver(path, WATCHED_EVENTS) {
+                override fun onEvent(event: Int, fileName: String?) = onEvent(event, fileName)
+            }
+        }
+    }
+
+    /**
+     * 检查是否为我们关心的文件事件
+     */
+    private fun isWatchedEvent(event: Int): Boolean {
+        return (event and WATCHED_EVENTS) != 0
+    }
+
+    companion object {
+        private const val TAG = "InputFieldService"
+        // 时间相关常量
+        private const val SCREENSHOT_TRIGGER_COOLDOWN_MS = 1000L
+        private const val UI_STABILIZATION_DELAY_MS = 500L
+        // 文本长度阈值
+        private const val MIN_TEXT_LENGTH = 1
+        // 文件观察事件
+        private const val WATCHED_EVENTS = FileObserver.CREATE or FileObserver.MOVED_TO or FileObserver.CLOSE_WRITE
     }
 
     /**
@@ -278,61 +313,57 @@ open class InputFieldAccessibilityService : BaseAccessibilityService() {
         try {
             Log.i(TAG, "[SEARCHING] Searching for active input field...")
 
-            val rootNode = rootInActiveWindow
-            if (rootNode == null) {
-                Log.w(TAG, "[ERROR] No root window available")
-                return
-            }
-
-            if (BuildConfig.DEBUG) {
-                Log.d(TAG, "[INFO] Root window info: package=${rootNode.packageName}, class=${rootNode.className}")
-            }
-
-            val focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            if (focusedNode != null) {
-                val text = focusedNode.text?.toString()?.trim()
-                if (BuildConfig.DEBUG) {
-                    Log.d(TAG, "[FOUND] Found focused node: class=${focusedNode.className}, text='${text?.take(30)}', isEditable=${focusedNode.isEditable}")
-                }
-
-                if (!text.isNullOrEmpty() && text.length >= MIN_TEXT_LENGTH) {
-                    Log.i(TAG, "[SUCCESS] Found focused input text: ${text.take(50)}...")
-
-                    // 检查依赖是否可用
-                    if (!::contentCaptureHandler.isInitialized) {
-                        Log.e(TAG, "[ERROR] ContentCaptureHandler not available")
-                        rootNode.recycle()
-                        focusedNode.recycle()
-                        return
-                    }
-
-                    // 使用 ContentCaptureHandler 处理捕获的内容
-                    val triggerInfo = TriggerInfo(
-                        content = text,
-                        source = "screenshot",
-                        needsConfirmation = settingsRepository.settings.value.isConfirmationEnabled
-                    )
-
-                    contentCaptureHandler.handleCapturedContent(triggerInfo)
-                    rootNode.recycle()
-                    focusedNode.recycle()
+            rootInActiveWindow.use { rootNode ->
+                if (rootNode == null) {
+                    Log.w(TAG, "[ERROR] No root window available")
                     return
-                } else {
-                    if (BuildConfig.DEBUG) {
-                        Log.d(TAG, "[ERROR] Text too short or empty: length=${text?.length}, text='$text'")
+                }
+
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "[INFO] Root window info: package=${rootNode.packageName}, class=${rootNode.className}")
+                }
+
+                rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT).use { focusedNode ->
+                    if (focusedNode != null) {
+                        val text = focusedNode.text?.toString()?.trim()
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "[FOUND] Found focused node: class=${focusedNode.className}, text='${text?.take(30)}', isEditable=${focusedNode.isEditable}")
+                        }
+
+                        if (!text.isNullOrEmpty() && text.length >= MIN_TEXT_LENGTH) {
+                            Log.i(TAG, "[SUCCESS] Found focused input text: ${text.take(50)}...")
+
+                            // 检查依赖是否可用
+                            if (!::contentCaptureHandler.isInitialized) {
+                                Log.e(TAG, "[ERROR] ContentCaptureHandler not available")
+                                return
+                            }
+
+                            // 使用 ContentCaptureHandler 处理捕获的内容
+                            val triggerInfo = TriggerInfo(
+                                content = text,
+                                source = "screenshot",
+                                needsConfirmation = settingsRepository.settings.value.isConfirmationEnabled
+                            )
+
+                            contentCaptureHandler.handleCapturedContent(triggerInfo)
+                            return
+                        } else {
+                            if (BuildConfig.DEBUG) {
+                                Log.d(TAG, "[ERROR] Text too short or empty: length=${text?.length}, text='$text'")
+                            }
+                        }
+                    } else {
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "[INFO] No focused input node found")
+                        }
                     }
                 }
-            } else {
+
                 if (BuildConfig.DEBUG) {
-                    Log.d(TAG, "[INFO] No focused input node found")
+                    Log.d(TAG, "[INFO] No suitable input text found")
                 }
             }
-
-            rootNode.recycle()
-            if (BuildConfig.DEBUG) {
-                Log.d(TAG, "[INFO] No suitable input text found")
-            }
-
         } catch (e: Exception) {
             Log.e(TAG, "Failed to capture screenshot text", e)
         }

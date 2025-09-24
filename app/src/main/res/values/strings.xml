@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">小明笔记</string>
-    <string name="accessibility_service_description">小明笔记可以在您截图时直接从输入框中获取文本。启用此服务可自动保存来自任何应用的重要文本。</string>
-    <string name="select_to_speak_service_description">朗读选择 - 通过选择和朗读来帮助您听到屏幕上的文本。这是一个提供增强文本访问功能的系统无障碍服务。</string>
+    <string name="accessibility_service_description">小明笔记可以在您截图时自动捕获当前输入框中的文本内容，帮助您快速保存重要信息。</string>
+    <string name="select_to_speak_service_description">小明笔记辅助服务 - 一个系统级无障碍服务，专门用于支持小明笔记的文本捕获功能。当某些应用限制第三方无障碍服务时，此服务可作为备用方案。</string>
 
     <!-- Settings Screen -->
     <string name="settings_title">设置</string>
@@ -12,7 +12,7 @@
     <string name="clipboard_trigger_desc">复制内容到剪贴板时保存文本</string>
     <string name="confirmation_section">确认选项</string>
     <string name="ask_before_saving_title">保存前询问</string>
-    <string name="ask_before_saving_desc">保存笔记前显示确认通知</string>
+    <string name="ask_before_saving_desc">截图后询问是否保存捕获的文本</string>
 
     <!-- Language Settings -->
     <string name="settings_language">语言设置</string>
@@ -37,7 +37,7 @@
     <string name="note_detail_back">返回</string>
     <string name="note_detail_add_image">添加图片</string>
     <string name="note_detail_delete">删除</string>
-    <string name="note_detail_placeholder">在这里写您的笔记...\n\n提示：包含时间引用如\'明天下午3点\'可自动设置提醒！</string>
+    <string name="note_detail_placeholder">在这里写您的笔记…&#10;&#10;提示：包含时间引用如『明天下午3点』可自动设置提醒！</string>
     <string name="note_detail_captured_from_screenshot">从截图捕获</string>
     <string name="note_detail_error_title">错误</string>
     <string name="note_detail_error_ok">确定</string>
@@ -54,13 +54,15 @@
     <string name="note_detail_delete_image_title">删除图片</string>
     <string name="note_detail_delete_image_message">确定要删除这张图片吗？</string>
     <string name="note_detail_note_image">笔记图片</string>
+    <string name="note_detail_set_reminder">设置提醒</string>
+    <string name="note_detail_skip_reminder">不需要提醒</string>
 
     <!-- Note List Screen -->
     <string name="note_list_title">小明笔记</string>
     <string name="note_list_settings">设置</string>
     <string name="note_list_add_note">添加笔记</string>
     <string name="note_list_new_note">新笔记</string>
-    <string name="note_list_search_placeholder">搜索笔记...</string>
+    <string name="note_list_search_placeholder">搜索笔记…</string>
     <string name="note_list_search">搜索</string>
     <string name="note_list_clear">清除</string>
     <string name="note_list_delete">删除</string>
@@ -71,25 +73,28 @@
     <string name="note_list_empty_title">还没有笔记</string>
 
     <!-- Settings Screen -->
-    <string name="settings_service_enabled">服务已激活</string>
-    <string name="settings_service_disabled">服务未启用</string>
-    <string name="settings_accessibility_enabled">✓ 无障碍服务已启用，小明笔记正在监控截图</string>
-    <string name="settings_accessibility_disabled">需要启用无障碍服务才能开始监控</string>
-    <string name="settings_enable_description">启用后，应用可以在你截图时自动捕获输入框中的文本内容</string>
+    <string name="settings_service_enabled">无障碍服务已启用</string>
+    <string name="settings_service_disabled">无障碍服务未启用</string>
+    <string name="settings_accessibility_enabled">无障碍服务已启用，支持截图时自动捕获输入框文本</string>
+    <string name="settings_accessibility_disabled">需要启用无障碍服务才能支持截图时自动捕获当前输入框中的文本内容</string>
+    <string name="settings_enable_description">启用后，应用可以在您截图时自动捕获当前输入框中的文本内容</string>
     <string name="settings_enable_service">启用服务</string>
     <string name="settings_capture_triggers">触发机制</string>
     <string name="settings_screenshot_trigger">截图触发</string>
     <string name="settings_screenshot_trigger_desc">当您截图时捕获输入框文本</string>
+    <string name="settings_screenshot_trigger_disabled_accessibility">需要先启用无障碍服务才能使用此功能</string>
+    <string name="settings_screenshot_trigger_disabled_battery">需要先关闭电池优化才能使用此功能</string>
+    <string name="settings_screenshot_trigger_disabled_both">需要启用无障碍服务并关闭电池优化才能使用此功能</string>
     <string name="settings_clipboard_trigger">剪贴板触发</string>
-    <string name="settings_clipboard_trigger_desc">当您复制内容到剪贴板时保存文本</string>
+    <string name="settings_clipboard_trigger_desc">打开小明笔记时保存剪贴板内容</string>
     <string name="settings_confirmation">确认方式</string>
     <string name="settings_ask_before_saving">保存前询问</string>
-    <string name="settings_ask_before_saving_desc">在保存笔记前显示确认通知</string>
+    <string name="settings_ask_before_saving_desc">截图后询问是否保存捕获的文本</string>
     <string name="settings_features">功能特性</string>
     <string name="settings_smart_text_capture">智能文本捕获</string>
     <string name="settings_smart_text_capture_desc">直接从任意应用的输入框中读取文本</string>
     <string name="settings_smart_reminders">智能提醒</string>
-    <string name="settings_smart_reminders_desc">从时间相关文本创建提醒</string>
+    <string name="settings_smart_reminders_desc">自动识别笔记中的时间并设置提醒（如“明天下午3点开会”）</string>
     <string name="settings_enabled">已启用</string>
     <string name="settings_about">关于</string>
     <string name="settings_help_title">如何启用无障碍服务</string>
@@ -100,13 +105,13 @@
     <string name="settings_tip_title">小提示</string>
     <string name="settings_tip_description">启用后，每次截图时应用会自动捕获当前屏幕输入框中的文本，无需手动操作</string>
     <string name="settings_version">版本 1.0.0</string>
-    <string name="settings_description">一款智能的笔记应用，能够自动从截图中捕获文本。</string>
+    <string name="settings_description">一款便捷笔记应用，能够自动从输入框捕获文本、保存剪贴板内容、支持富媒体，并智能识别时间表达设置提醒。</string>
     <string name="settings_battery_optimization_disabled">电池优化已关闭</string>
     <string name="settings_battery_optimization_needed">需要关闭电池优化</string>
-    <string name="settings_battery_optimization_enabled_desc">✓ 应用已加入电池优化白名单，可以在后台正常监听截图</string>
-    <string name="settings_battery_optimization_disabled_desc">为了确保截图监听功能正常工作，需要将应用加入电池优化白名单</string>
+    <string name="settings_battery_optimization_enabled_desc">应用已加入电池优化白名单，可以在后台正常检测截图</string>
+    <string name="settings_battery_optimization_disabled_desc">为了确保截图检测功能正常工作，需要将应用加入电池优化白名单</string>
     <string name="settings_battery_optimization_important">重要说明</string>
-    <string name="settings_battery_optimization_warning">如果不关闭电池优化，应用在后台时无法监听其他应用的截图事件。这是Android系统的限制。</string>
+    <string name="settings_battery_optimization_warning">如果不关闭电池优化，应用在后台时无法检测截图事件。这是Android系统的限制。</string>
     <string name="settings_disable_battery_optimization">关闭电池优化</string>
 
     <!-- MainActivity -->
@@ -115,7 +120,7 @@
     <string name="main_save">保存</string>
     <string name="main_cancel">取消</string>
     <string name="main_clipboard_image">剪贴板图片</string>
-    <string name="main_more_images">还有 %d 张图片...</string>
+    <string name="main_more_images">还有 %d 张图片…</string>
 
     <!-- Rich Content Display -->
     <string name="rich_content_image_load_failed">图片加载失败</string>
@@ -124,7 +129,11 @@
 
     <!-- Permission Dialog -->
     <string name="permission_required_title">需要权限访问</string>
-    <string name="permission_required_message">为了正常使用应用功能，需要以下权限：\n• 通知权限：用于显示笔记保存确认通知\n• 存储权限：用于保存和访问图片文件\n\n请点击\"确定\"后在系统设置中授予权限。</string>
+    <string name="permission_required_message">为了正常使用应用功能，需要以下权限：
+• 通知权限：用于显示笔记保存确认通知
+• 存储权限：用于保存和访问图片文件
+
+请点击"确定"后在系统设置中授予权限。</string>
     <string name="permission_ok">确定</string>
     <string name="permission_cancel">取消</string>
 </resources>
